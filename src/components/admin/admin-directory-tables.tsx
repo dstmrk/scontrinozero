@@ -194,13 +194,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * "Restano N giorni" o "scaduto N giorni fa" — stesse condizioni della
  * query (`getAdminTrialExpiring`, finestra ±7 giorni), solo una lettura più
  * diretta della data che già mostra la colonna "Scade il".
+ *
+ * Il ramo si sceglie sul segno della distanza in millisecondi, prima di
+ * contare i giorni: arrotondare prima mandava un trial scaduto da poche ore
+ * sotto "restano", e `Math.round` di un negativo piccolo dà `-0`, che
+ * `Intl.NumberFormat` stampa "-0". I giorni sono interi pieni (floor sul
+ * valore assoluto), quindi sotto le 24 ore un'etichetta esplicita.
  */
 function trialCountdown(trialExpiresAt: string, now: Date): string {
-  const days = Math.round(
-    (new Date(trialExpiresAt).getTime() - now.getTime()) / DAY_MS,
-  );
-  if (days >= 0) return `restano ${countFormatter.format(days)} giorni`;
-  return `scaduto ${countFormatter.format(Math.abs(days))} giorni fa`;
+  const diffMs = new Date(trialExpiresAt).getTime() - now.getTime();
+  const days = Math.floor(Math.abs(diffMs) / DAY_MS);
+  if (diffMs >= 0) {
+    if (days === 0) return "scade entro 24 ore";
+    if (days === 1) return "resta 1 giorno";
+    return `restano ${countFormatter.format(days)} giorni`;
+  }
+  if (days === 0) return "scaduto da meno di 24 ore";
+  if (days === 1) return "scaduto 1 giorno fa";
+  return `scaduto ${countFormatter.format(days)} giorni fa`;
 }
 
 function trialColumns(
