@@ -50,7 +50,7 @@ interface FunnelRowProps {
 
 function FunnelRow({ label, widthOf, total, bar, children }: FunnelRowProps) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[7rem_1fr_10rem]">
+    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[7rem_1fr_11rem]">
       <span className="text-muted-foreground text-xs">{label}</span>
       <div className="bg-muted relative h-6 overflow-hidden rounded-md">
         <div
@@ -63,9 +63,9 @@ function FunnelRow({ label, widthOf, total, bar, children }: FunnelRowProps) {
           {countFormatter.format(total)}
         </span>
       </div>
-      <span className="text-muted-foreground col-start-2 text-xs whitespace-nowrap sm:col-start-3">
+      <div className="text-muted-foreground col-start-2 text-xs whitespace-nowrap sm:col-start-3">
         {children}
-      </span>
+      </div>
     </div>
   );
 }
@@ -75,15 +75,29 @@ interface StageRowProps {
   readonly stage: AdminFunnelStage;
   readonly previous: number;
   readonly registered: number;
+  /**
+   * Affianca la quota sui registrati a quella sul gradino precedente. Spenta
+   * sull'onboarding, dove il precedente sono i registrati e i due numeri
+   * coincidono.
+   */
+  readonly showRegisteredShare?: boolean;
 }
 
 /**
  * Un gradino dopo il primo: la barra è divisa per metodo di accesso, la
- * percentuale è sul gradino precedente. La parte non coperta dai metodi
+ * percentuale in grassetto è sul gradino precedente (conversione del
+ * passo), quella accanto sui registrati (conversione cumulata, la stessa
+ * misura della lunghezza della barra). La parte non coperta dai metodi
  * (onboarding completato, credenziali poi cancellate) resta neutra invece di
  * sparire: la barra deve misurare il totale, non la somma dei metodi.
  */
-function StageRow({ label, stage, previous, registered }: StageRowProps) {
+function StageRow({
+  label,
+  stage,
+  previous,
+  registered,
+  showRegisteredShare = false,
+}: StageRowProps) {
   const split = METHOD_ORDER.filter((method) => stage.methods[method] > 0);
   return (
     <FunnelRow
@@ -104,16 +118,25 @@ function StageRow({ label, stage, previous, registered }: StageRowProps) {
         </>
       }
     >
-      <span className="text-foreground font-semibold">
-        {percentFormatter.format(previous > 0 ? stage.total / previous : 0)}
-      </span>
-      {split.length > 0 && " · "}
-      {split
-        .map(
-          (method) =>
-            `${countFormatter.format(stage.methods[method])} ${METHODS[method].short}`,
-        )
-        .join(" / ")}
+      <p>
+        <span className="text-foreground font-semibold">
+          {percentFormatter.format(previous > 0 ? stage.total / previous : 0)}
+        </span>
+        {showRegisteredShare &&
+          ` · ${percentFormatter.format(
+            registered > 0 ? stage.total / registered : 0,
+          )} dei registrati`}
+      </p>
+      {split.length > 0 && (
+        <p>
+          {split
+            .map(
+              (method) =>
+                `${countFormatter.format(stage.methods[method])} ${METHODS[method].short}`,
+            )
+            .join(" / ")}
+        </p>
+      )}
     </FunnelRow>
   );
 }
@@ -173,12 +196,14 @@ export function AdminFunnelCard({ funnel }: AdminFunnelCardProps) {
           stage={issuedReceipts}
           previous={onboarded.total}
           registered={registered}
+          showRegisteredShare
         />
         <StageRow
           label="Paganti"
           stage={paying}
           previous={issuedReceipts.total}
           registered={registered}
+          showRegisteredShare
         />
         {funnel.payingWithoutReceipts > 0 && (
           <p className="text-muted-foreground text-xs">
