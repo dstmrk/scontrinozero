@@ -135,6 +135,32 @@ describe("AdminTrialExpiringTable", () => {
     expect(screen.getByText("scaduto 2 giorni fa")).toBeInTheDocument();
   });
 
+  // Scadenza fissa 2026-08-28T09:00Z: `now` sposta solo la distanza.
+  it.each([
+    ["2026-08-26T08:00:00.000Z", "restano 2 giorni"],
+    ["2026-08-27T08:00:00.000Z", "resta 1 giorno"],
+    ["2026-08-27T22:00:00.000Z", "scade entro 24 ore"],
+    ["2026-08-28T09:00:00.000Z", "scade entro 24 ore"],
+    ["2026-08-28T10:00:00.000Z", "scaduto da meno di 24 ore"],
+    ["2026-08-28T20:00:00.000Z", "scaduto da meno di 24 ore"],
+    ["2026-08-29T10:00:00.000Z", "scaduto 1 giorno fa"],
+  ])("a now=%s mostra «%s»", (now, label) => {
+    render(<AdminTrialExpiringTable rows={TRIALS} now={new Date(now)} />);
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it("non mostra mai un trial già scaduto sotto «restano» né un -0", () => {
+    render(
+      <AdminTrialExpiringTable
+        rows={TRIALS}
+        now={new Date("2026-08-28T10:00:00.000Z")}
+      />,
+    );
+
+    expect(screen.queryByText(/restano|-0/)).not.toBeInTheDocument();
+  });
+
   it("mostra lo stato vuoto quando non c'è nessun trial in scadenza", () => {
     render(<AdminTrialExpiringTable rows={[]} />);
 
