@@ -44,6 +44,26 @@ describe("AdminFunnelCard", () => {
     expect(screen.getByText("Paganti").parentElement).toHaveTextContent("39%");
   });
 
+  it("affianca la quota sui registrati da «Con scontrini» in giù", () => {
+    render(<AdminFunnelCard funnel={FUNNEL} />);
+
+    // 31/85 = 36%, 12/85 = 14%.
+    expect(screen.getByText("Con scontrini").parentElement).toHaveTextContent(
+      "58% · 36% dei registrati",
+    );
+    expect(screen.getByText("Paganti").parentElement).toHaveTextContent(
+      "39% · 14% dei registrati",
+    );
+  });
+
+  it("non ripete la quota sui registrati sull'onboarding, dove coincide", () => {
+    render(<AdminFunnelCard funnel={FUNNEL} />);
+
+    expect(screen.getByText("Onboarding").parentElement).not.toHaveTextContent(
+      "dei registrati",
+    );
+  });
+
   it("misura ogni barra sui registrati, così le lunghezze si confrontano", () => {
     render(<AdminFunnelCard funnel={FUNNEL} />);
 
@@ -138,6 +158,8 @@ describe("AdminFunnelCard", () => {
 
     expect(document.body).not.toHaveTextContent("NaN");
     expect(barOf("Onboarding").style.width).toBe("0%");
-    expect(screen.getByText("Paganti").parentElement).toHaveTextContent("0%");
+    expect(screen.getByText("Paganti").parentElement).toHaveTextContent(
+      "0% · 0% dei registrati",
+    );
   });
 });
