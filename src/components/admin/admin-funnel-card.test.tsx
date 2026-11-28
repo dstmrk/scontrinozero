@@ -31,37 +31,28 @@ describe("AdminFunnelCard", () => {
     }
   });
 
-  it("calcola ogni percentuale sul gradino precedente, non sui registrati", () => {
+  it("mette in grassetto la quota sui registrati e tra parentesi quella sul gradino precedente", () => {
     render(<AdminFunnelCard funnel={FUNNEL} />);
 
-    // 53/85 = 62%, 31/53 = 58%, 12/31 = 39%.
-    expect(screen.getByText("Onboarding").parentElement).toHaveTextContent(
-      "62%",
-    );
+    // Registrati: 31/85 = 36%, 12/85 = 14%. Precedente: 31/53 = 58%, 12/31 = 39%.
     expect(screen.getByText("Con scontrini").parentElement).toHaveTextContent(
-      "58%",
-    );
-    expect(screen.getByText("Paganti").parentElement).toHaveTextContent("39%");
-  });
-
-  it("affianca la quota sui registrati da «Con scontrini» in giù", () => {
-    render(<AdminFunnelCard funnel={FUNNEL} />);
-
-    // 31/85 = 36%, 12/85 = 14%.
-    expect(screen.getByText("Con scontrini").parentElement).toHaveTextContent(
-      "58% · 36% dei registrati",
+      "36% (58%) · 25 F / 6 C",
     );
     expect(screen.getByText("Paganti").parentElement).toHaveTextContent(
-      "39% · 14% dei registrati",
+      "14% (39%) · 10 F / 2 C",
     );
+    expect(screen.getByText("36%")).toHaveClass("font-semibold");
+    expect(screen.getByText("14%")).toHaveClass("font-semibold");
   });
 
-  it("non ripete la quota sui registrati sull'onboarding, dove coincide", () => {
+  it("sull'onboarding mostra un valore solo, perché il precedente sono i registrati", () => {
     render(<AdminFunnelCard funnel={FUNNEL} />);
 
-    expect(screen.getByText("Onboarding").parentElement).not.toHaveTextContent(
-      "dei registrati",
-    );
+    // 53/85 = 62%.
+    const row = screen.getByText("Onboarding").parentElement!;
+    expect(row).toHaveTextContent("62% · 39 F / 14 C");
+    expect(row).not.toHaveTextContent("(");
+    expect(screen.getByText("62%")).toHaveClass("font-semibold");
   });
 
   it("misura ogni barra sui registrati, così le lunghezze si confrontano", () => {
@@ -159,7 +150,7 @@ describe("AdminFunnelCard", () => {
     expect(document.body).not.toHaveTextContent("NaN");
     expect(barOf("Onboarding").style.width).toBe("0%");
     expect(screen.getByText("Paganti").parentElement).toHaveTextContent(
-      "0% · 0% dei registrati",
+      "0% (0%)",
     );
   });
 });
