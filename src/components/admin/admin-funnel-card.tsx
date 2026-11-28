@@ -50,7 +50,7 @@ interface FunnelRowProps {
 
 function FunnelRow({ label, widthOf, total, bar, children }: FunnelRowProps) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[7rem_1fr_10rem]">
+    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[7rem_1fr_11rem]">
       <span className="text-muted-foreground text-xs">{label}</span>
       <div className="bg-muted relative h-6 overflow-hidden rounded-md">
         <div
@@ -75,15 +75,29 @@ interface StageRowProps {
   readonly stage: AdminFunnelStage;
   readonly previous: number;
   readonly registered: number;
+  /**
+   * Affianca tra parentesi la quota sul gradino precedente. Spenta
+   * sull'onboarding, dove il precedente sono i registrati e i due numeri
+   * coincidono.
+   */
+  readonly showPreviousShare?: boolean;
 }
 
 /**
  * Un gradino dopo il primo: la barra è divisa per metodo di accesso, la
- * percentuale è sul gradino precedente. La parte non coperta dai metodi
+ * percentuale in grassetto è sui registrati (conversione cumulata, la stessa
+ * misura della lunghezza della barra), quella tra parentesi sul gradino
+ * precedente (conversione del passo). La parte non coperta dai metodi
  * (onboarding completato, credenziali poi cancellate) resta neutra invece di
  * sparire: la barra deve misurare il totale, non la somma dei metodi.
  */
-function StageRow({ label, stage, previous, registered }: StageRowProps) {
+function StageRow({
+  label,
+  stage,
+  previous,
+  registered,
+  showPreviousShare = false,
+}: StageRowProps) {
   const split = METHOD_ORDER.filter((method) => stage.methods[method] > 0);
   return (
     <FunnelRow
@@ -105,8 +119,10 @@ function StageRow({ label, stage, previous, registered }: StageRowProps) {
       }
     >
       <span className="text-foreground font-semibold">
-        {percentFormatter.format(previous > 0 ? stage.total / previous : 0)}
+        {percentFormatter.format(share(stage.total, registered) / 100)}
       </span>
+      {showPreviousShare &&
+        ` (${percentFormatter.format(share(stage.total, previous) / 100)})`}
       {split.length > 0 && " · "}
       {split
         .map(
@@ -173,12 +189,14 @@ export function AdminFunnelCard({ funnel }: AdminFunnelCardProps) {
           stage={issuedReceipts}
           previous={onboarded.total}
           registered={registered}
+          showPreviousShare
         />
         <StageRow
           label="Paganti"
           stage={paying}
           previous={issuedReceipts.total}
           registered={registered}
+          showPreviousShare
         />
         {funnel.payingWithoutReceipts > 0 && (
           <p className="text-muted-foreground text-xs">
