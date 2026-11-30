@@ -294,7 +294,7 @@ lookup per uguaglianza su `idx_api_keys_key_hash` (`authenticateApiKey()` in
 `src/lib/api-auth.ts` fa `eq(apiKeys.keyHash, hash)`), e ogni richiesta
 `/api/v1` pagherebbe 50-100 ms di CPU. Scartato anche l'HMAC con pepper: un
 segreto in più da gestire, e ruotarlo invalida tutte le chiavi emesse.
-L'alert è chiuso come *false positive* nella UI di code scanning e tornerà se
+L'alert è chiuso come _false positive_ nella UI di code scanning e tornerà se
 il codice di hashing cambia.
 
 L'alert #3 è lo stesso caso su `hashInviteToken()` in
@@ -304,7 +304,7 @@ filtra per uguaglianza su `token_hash`. CodeQL lo collega a `password` e
 `confirmPassword` perché arrivano nello stesso `FormData` di
 `acceptCollaboratorInvite()`, e il modello di `FormData.get()` non distingue
 la chiave letta. Il valore hashato resta il token, mai la password, che va a
-Supabase Auth. Chiuso anch'esso come *false positive*.
+Supabase Auth. Chiuso anch'esso come _false positive_.
 
 **Riaprire:** se le chiavi o i token diventano scelti dall'utente o scendono sotto
 128 bit di entropia (allora hash lento o HMAC con pepper), o se il threat model
@@ -442,12 +442,12 @@ UPDATE commercial_documents cd
 **Riaprire:** al primo rollback reale dopo il tag v1.10.0. A quel punto la
 riparazione entra in una migrazione nuova, così il deploy la applica da sé.
 
-## Il webhook Stripe live è fissato a `2025-08-27.basil`, l'SDK a `2026-10-28.endive`
+## Il webhook Stripe live è fissato a `2025-08-27.basil`, l'SDK a `2026-11-18.endive`
 
 Misurato sull'account live il 2026-10-29: l'endpoint
 `we_1TCNwVH3rQpBbLw2sy8A6yrb` (`/api/stripe/webhook`) è stato creato con
 l'API `2025-08-27.basil`, mentre `src/lib/stripe.ts` costruisce il client con
-`2026-10-28.endive`. Il payload degli eventi segue la versione
+`2026-11-18.endive`. Il payload degli eventi segue la versione
 dell'**endpoint**, non quella dell'SDK, quindi il webhook riceve oggi la forma
 `basil`.
 

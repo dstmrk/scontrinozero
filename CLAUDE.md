@@ -8,7 +8,7 @@ via "Documento Commerciale Online", senza registratore telematico fisico.
 
 **Stack:** Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind 4 ·
 shadcn/ui · TanStack Query/Table · PWA (Serwist) · Supabase Cloud (Postgres) ·
-Drizzle ORM · Supabase Auth · Stripe (`2026-10-28.endive`) · Resend · Sentry ·
+Drizzle ORM · Supabase Auth · Stripe (`2026-11-18.endive`) · Resend · Sentry ·
 pino · Umami · Vitest · CodeQL. Deploy Docker self-hosted su VPS dietro
 Cloudflare Tunnel.
 
@@ -189,7 +189,7 @@ file di `src/`** più una rete aggregata (`npm run test:coverage`), regole
 SonarJS (`npm run lint`), Gitleaks, CodeQL. Soglie, esclusioni, falsi
 positivi → skill `quality-gate`.
 
-Stripe API `2026-10-28.endive` (breaking changes, 8 webhook events,
+Stripe API `2026-11-18.endive` (breaking changes, 8 webhook events,
 referral/trial) → skill `stripe-webhooks`.
 
 ## Workflow operativi
