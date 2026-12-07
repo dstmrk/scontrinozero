@@ -659,7 +659,7 @@ senza aggiungere capacità. Le soglie sono uguali per tutti i piani per la
 stessa ragione, e tarate sulla produzione (picco 6/min e 70/ora per singola
 attività, latenza AdE p50 ~1,1 s). Le due finestre (`MultiWindowRateLimiter`
 in `src/lib/rate-limit.ts`) assorbono la fila senza lasciar tenere il picco
-per un'ora. L'elenco completo dei bucket è nella skill `testing-patterns`.
+per un'ora. Ogni bucket è un `new RateLimiter(...)` in `src/`.
 
 ---
 

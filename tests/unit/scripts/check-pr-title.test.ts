@@ -5,7 +5,7 @@ describe("isConventionalTitle", () => {
   it.each([
     "fix(ade): sessione CIE chiusa dopo il logout",
     "chore(deps-dev): bump vitest from 5.1.0 to 5.1.1 in /mobile",
-    "docs: aggiorna la skill db-migrations",
+    "docs: aggiorna la skill deploy-release",
     "feat(api)!: rimuove paymentMethod scalare",
   ])("accetta %s", (title) => {
     expect(isConventionalTitle(title)).toBe(true);

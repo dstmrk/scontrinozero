@@ -1,5 +1,5 @@
 /**
- * Property test del canone monetario (regola 17, skill `money-rounding`).
+ * Property test del canone monetario (regola 17).
  *
  * Gli esempi in `receipt-totals.test.ts` fissano gli oracoli HAR; qui si
  * enunciano le invarianti che devono reggere su QUALUNQUE scontrino che lo

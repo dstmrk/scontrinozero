@@ -186,9 +186,7 @@ async function markFisconlineCredentialsRejected(
  * tree RSC: `supabase.auth.getUser()` è una chiamata di rete verso Supabase Auth
  * e nel render di `/dashboard` veniva eseguita 3 volte (page + getOnboardingStatus
  * + getCatalogItems). `cache()` è no-op fuori dal render RSC, quindi resta sicuro
- * per i route handler che la chiamano (stesso pattern di `getOnboardingStatus`,
- * skill `testing-patterns` voce "react/cache deduplication across RSC and Route
- * Handlers"). Il bind `Sentry.setUser({ id })` interno (regola 22) viene così
+ * per i route handler che la chiamano (stesso pattern di `getOnboardingStatus`). Il bind `Sentry.setUser({ id })` interno (regola 22) viene così
  * eseguito una sola volta per richiesta — comportamento desiderato.
  */
 export const getAuthenticatedUser = cache(async (): Promise<User> => {
@@ -245,7 +243,7 @@ export const getAuthenticatedUser = cache(async (): Promise<User> => {
 /**
  * Registra la visita autenticata aggiornando `profiles.last_seen_at`.
  * Scrittura CONDIZIONALE per evitare write-amplification (stesso pattern del
- * conditional `last_used_at` delle API key, skill `testing-patterns`): la
+ * conditional `last_used_at` delle API key): la
  * UPDATE tocca la riga solo se il valore è NULL o più vecchio di 24h
  * (throttle — su soglie GDPR in mesi la granularità giornaliera basta) — per
  * ogni altra richiesta è un no-op senza write. `getAuthenticatedUser` è già

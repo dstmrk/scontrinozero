@@ -197,7 +197,7 @@ async function loadPendingSale(
   return row ?? null;
 }
 
-/** Somma canonica per riga in centesimi (regola 17, skill money-rounding). */
+/** Somma canonica per riga in centesimi (regola 17). */
 async function expectedTotalCents(documentId: string): Promise<number> {
   const lines = await fetchLinesByDocIds([documentId]);
   return lines.reduce((sum, line) => sum + calcLineTotalCents(line), 0);

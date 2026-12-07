@@ -798,7 +798,7 @@ describe("computeBreakdown — pagamento misto", () => {
   });
 
   it("riconcilia col ricavo totale su un mix di documenti singoli e misti", () => {
-    // L'invariante che conta (skill money-rounding): la somma del breakdown
+    // L'invariante che conta: la somma del breakdown
     // deve fare il KPI ricavo, qualunque sia il raggruppamento. Asserita
     // confrontando le due viste, non un numero scritto a mano.
     const docs = [

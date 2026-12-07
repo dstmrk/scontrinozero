@@ -39,7 +39,7 @@ export default defineConfig({
     // I file restano nell'ordine per durata di Vitest: mescolarli costava
     // ~60s contro ~26s (i file lunghi finivano in coda), e i leak fra file
     // emergono comunque, perché l'assegnazione dei file ai worker cambia a
-    // ogni run. Skill `testing-patterns`.
+    // ogni run.
     sequence: { shuffle: { files: false, tests: true } },
     // Un solo contesto per worker invece di uno per file: setup di modulo,
     // jsdom e import pesanti si pagano una volta. Lo stato che un file
