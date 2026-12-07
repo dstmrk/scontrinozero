@@ -406,7 +406,9 @@ describe("checkArchitectureDocs", () => {
     expect(result.errors).toHaveLength(0);
   });
 
-  it("reports a skill that no index doc ever cites (orphan skill)", async () => {
+  it("does not require skills to be listed in CLAUDE.md or docs/architecture", async () => {
+    // L'elenco delle skill lo inietta l'harness dalle loro description: un
+    // secondo elenco in prosa era solo un posto in più da tenere allineato.
     setup(
       { "INDEX.md": "no skills cited here" },
       [],
@@ -416,24 +418,11 @@ describe("checkArchitectureDocs", () => {
 
     const result = await checkArchitectureDocs("/repo");
 
-    expect(result.ok).toBe(false);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toContain("lonely-skill");
-    expect(result.errors[0]).toContain("never cited");
-  });
-
-  it("counts a bare code-span mention in docs/architecture as citing the skill", async () => {
-    setup({ "INDEX.md": "Prescrittivo: `lonely-skill`." }, [], {
-      "lonely-skill": "---\nname: lonely-skill\n---\n",
-    });
-
-    const result = await checkArchitectureDocs("/repo");
-
     expect(result.ok).toBe(true);
     expect(result.errors).toHaveLength(0);
   });
 
-  it("does not flag an unreadable skill as an orphan on top of the read error", async () => {
+  it("reports an unreadable skill once, as a read error", async () => {
     setup({ "INDEX.md": "no skills cited here" }, [], { broken: null }, "");
 
     const result = await checkArchitectureDocs("/repo");

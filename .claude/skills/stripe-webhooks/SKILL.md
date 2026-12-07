@@ -1,51 +1,9 @@
 ---
 name: stripe-webhooks
-description: Use when working with Stripe billing — handling API version `2026-11-18.endive` breaking changes (Invoice.subscription moved to invoice.parent?.subscription_details?.subscription, Subscription.current_period_end moved to items[0]), registering the 8 required webhook events (checkout.session.completed/expired, customer.subscription.updated/deleted, invoice.paid/payment_failed/payment_action_required, charge.dispute.created), debugging "pending" subscription rows after checkout, or touching referral bonuses / trial extensions / any derived plan date — never adjust a Stripe-owned date at read time, push trial_end to Stripe via extendSubscriptionForReferral in src/server/referral-reward.ts and let the webhook resync; on derived trial dates in src/lib/plans.ts assert the observable expiry, not the intermediate shift. Files: src/lib/stripe.ts (SDK wrapper), src/app/api/stripe/ (webhook + checkout/portal), src/server/billing-actions.ts. For the AdE stale-pending recovery see the ade-integration skill.
+description: Use when working with Stripe billing: the required webhook events and their ordering, adding a paid plan or price, referral bonuses and trial extensions (never adjust a Stripe-owned date at read time: push it to Stripe and let the webhook resync), non-critical side effects in webhooks, the expected dashboard configuration. Files: src/lib/stripe.ts, src/app/api/stripe/, src/server/billing-actions.ts.
 ---
 
 # stripe-webhooks — Stripe API version, webhook events, recovery patterns
-
-## API version `2026-11-18.endive` — breaking changes
-
-SDK: `stripe` npm v23.x.
-
-- `Invoice.subscription` **rimosso** →
-  `invoice.parent?.subscription_details?.subscription`
-- `Subscription.current_period_end` **spostato** a livello item →
-  `subscription.items.data[0]?.current_period_end`
-- Non usare `!` (non-null assertion) su `process.env.STRIPE_WEBHOOK_SECRET` —
-  aggiungere guard esplicito (`if (!secret) return 500`)
-
-### Bump della SDK → la versione pinnata va aggiornata nello stesso PR
-
-`stripe-node` tipa `apiVersion` come il **literal della sola versione più
-recente** (`Stripe.API_VERSION`), non come union storica: ogni minor della SDK
-che sposta il pin rompe `npm run type-check` con
-
-```
-src/lib/stripe.ts(48,7): error TS2322: Type '"<vecchia>.<nome>"' is not
-assignable to type '"<nuova>.<nome>"'.
-```
-
-Non è un errore da aggirare con un cast: allineare il pin è il fix. Workflow —
-
-1. Leggere `node_modules/stripe/CHANGELOG.md` (voce della nuova minor): elenca
-   in chiaro i **Remove support for** della nuova API version. Verificare con
-   grep che nessuno tocchi la nostra surface (Checkout Session, Subscription,
-   Invoice, Customer, BillingPortal); il resto è additivo.
-2. Aggiornare `STRIPE_API_VERSION` in `src/lib/stripe.ts`.
-3. Aggiornare la stringa **ovunque** — è citata in 7 punti:
-   `src/lib/stripe.ts`, `src/lib/stripe.test.ts` (assert esatto), il commento in
-   `src/server/referral-reward.ts`, `CLAUDE.md` (stack + sezione Stripe),
-   `docs/architecture/data-flows.md`, `docs/architecture/accepted-risks.md`
-   (titolo e corpo della voce sul webhook `basil`) e questa skill.
-   Check: `grep -rn "<nome-versione>" src/ CLAUDE.md docs/ .claude/skills/`.
-
-Il pin in codice vale solo per le **richieste in uscita**: gli endpoint webhook
-mantengono la versione con cui sono stati creati in dashboard, quindi il bump
-non cambia il payload degli eventi in arrivo (nessuna azione lato Stripe).
-
----
 
 ## Webhook events: lista completa (8 eventi)
 
@@ -248,15 +206,3 @@ Prima di segnalare una discrepanza letta dall'API, confermarla in
 dashboard.
 
 ---
-
-## Stale recovery AdE → skill `ade-integration`
-
-La sezione sul recovery delle mutazioni AdE idempotenti (soglia 30 min
-`getStalePendingThresholdMs`, riconciliazione pre-retry via `searchDocuments` +
-`reconcileSaleDocument`/`reconcileVoidDocument` — **implementata**, non più
-roadmap) è stata spostata nella skill `ade-integration`, dove vive il resto
-dell'integrazione AdE. File: `src/lib/services/ade-recovery.ts`.
-
-## Stripe official Skill
-
-https://raw.githubusercontent.com/stripe/ai/refs/heads/main/skills/stripe-best-practices/SKILL.md

@@ -1,81 +1,18 @@
 ---
 name: quality-gate
-description: Use when a local quality gate fails or before writing code that could trip one — `npm run test:coverage` failing with "does not meet per-file threshold (80%)" or an aggregate coverage threshold, deciding whether a file belongs in the coverage `exclude` of vitest.config.ts, `npm run lint` failing on an `sonarjs/*` rule (cognitive-complexity > 15, no-nested-conditional, slow-regex, cors, no-skipped-tests, prefer-specific-assertions…) configured in eslint.config.mjs, or Gitleaks findings — curl-auth-header / generic-api-key false positives on API-key placeholders in docs (closed by a secret-shape allowlist in .gitleaks.toml, NOT by .gitleaksignore fingerprints, which die at every squash merge). Also covers why Swift is deliberately left out of the CodeQL default setup (Capacitor SPM paths into mobile/node_modules break autobuild) and when to reopen it, why SonarCloud was removed (2026-11) and the rule "ask the user when CI failure is opaque" instead of blind-fixing.
+description: Use when a gate fails and the cause is not obvious: per-file coverage and its exclusions, Gitleaks false positives on API-key placeholders (allowlist by shape in .gitleaks.toml, never fingerprints), CodeQL language setup, or an opaque CI failure (ask the user for file and line instead of guessing).
 ---
 
-# quality-gate — i gate di qualità, tutti locali
-
-Dal 2026-11 non c'è più SonarCloud: i due controlli che dava girano in
-locale e in CI, senza servizi esterni, e bocciano da soli.
-
-| Gate             | Dove vive                                         | Chi lo fa girare                                  |
-| ---------------- | ------------------------------------------------- | ------------------------------------------------- |
-| Coverage         | `coverage.thresholds` in `vitest.config.ts`       | `npm run test:coverage`, job `test`               |
-| Regole SonarJS   | `eslint-plugin-sonarjs` in `eslint.config.mjs`    | `npm run lint`, lint-staged al commit, job `lint` |
-| Segreti          | `.gitleaks.toml`                                  | job `secret-scan`                                 |
-| Security (taint) | CodeQL default setup, dalle impostazioni del repo | check `CodeQL`                                    |
-
----
+# quality-gate
 
 ## Coverage
 
-- **Per file:** ogni sorgente di `src/` copre almeno l'80% delle righe.
-  Errore tipico: `Coverage for lines (62%) does not meet per-file threshold
-(80%) for src/lib/x.ts`. La risposta giusta quasi sempre è il test che
-  manca, non l'esclusione.
-- **Aggregato:** una rete a 95/95/92/95 (righe, statement, branch, funzioni),
-  circa 2 punti sotto i valori di novembre 2026. Ferma l'erosione lenta, non
-  una PR coperta all'80%.
-- **Perimetro:** `scripts/` conta nell'aggregato ma non nel per-file, come
-  restava fuori dallo scan di Sonar.
-
-Differenza da ricordare rispetto a Sonar: il gate è per **file**, non per
-**righe nuove**. Un file nuovo senza test non passa; una modifica scoperta
-dentro un file grande che resta sopra l'80% invece passa. TDD (regola 2) resta
-l'unica garanzia su quel caso.
-
-### Esclusioni
-
-Un file senza logica testabile (config pura, guscio UI, wrapper `next/og`, un
-wrapper Recharts i cui formatter jsdom non raggiunge) va nell'`exclude` di
-coverage in `vitest.config.ts`, con il motivo in riga. È l'unica lista:
-prima andava ricopiata nella config di Sonar.
-
-`src/app/**/page.tsx` è escluso in blocco. Se una pagina ha logica (letture,
-rami di stato), quella logica va in un file accanto con la sua suite e
-`page.tsx` resta un guscio: è ciò che fa `src/app/(auth)/invito/[token]/`
-(`invite-view.ts`, `invite-unavailable.tsx`).
-
----
-
-## Regole SonarJS
-
-Raccomandate di `eslint-plugin-sonarjs` su `src/`, senza le 18 `aws-*`; sui
-`*.test.*` solo quelle pensate per i test (asserzioni, titoli duplicati, test
-saltati). Le più frequenti:
-
-- **`sonarjs/cognitive-complexity` > 15** → estrai helper con nome. I commenti
-  "estratto per la Cognitive Complexity (S3776)" sparsi nel codice parlano di
-  questa regola.
-- **`sonarjs/no-nested-conditional`** (S3358) → early return o variabile
-  intermedia al posto del ternario annidato.
-- **`sonarjs/slow-regex`** (S5852, ReDoS) → loop su `Set` di caratteri e
-  trimming a puntatori al posto della regex.
-- **`sonarjs/cors`** (S5122) → un wildcard voluto va motivato con un
-  `eslint-disable-next-line sonarjs/cors -- <motivo>`.
-
-Un falso positivo si chiude sempre con `eslint-disable-next-line <regola> --
-<motivo>` sulla riga, mai spegnendo la regola nel config.
-
-**Non hanno un gate**, perché il plugin non le include: S6861 (props
-`readonly`), S6772 (spaziatura JSX ambigua), S7780 (`String.raw`), S7503
-(`async` senza `await`), S9382 (`await` in un loop), S8985 (side effect dentro
-`waitFor`). `require-await` e `no-await-in-loop` di ESLint sono stati
-valutati e scartati: 14 e 35 segnalazioni sul codice di produzione, quasi
-tutte su retry e polling sequenziali per design. Di queste, l'unica con un
-bug dietro è S8985, documentata nella skill `testing-patterns`.
-
----
+Il gate è per file (80% delle righe di ogni sorgente di `src/`), non per
+righe nuove: una modifica scoperta in un file grande che resta sopra soglia
+passa, e solo il test scritto prima la copre. Quasi sempre la risposta a un
+file sotto soglia è il test che manca. Un file senza logica testabile va
+nell'`exclude` di `vitest.config.ts` con il motivo in riga; se un `page.tsx`
+ha logica, la logica va in un file accanto con la sua suite.
 
 ## Gitleaks: allowlist per forma, fingerprint solo come ultima spiaggia
 
@@ -152,34 +89,12 @@ quella che distingue un allowlist da una regola spenta.
 
 ---
 
-## CodeQL: Swift escluso dal default setup
+## CodeQL: Swift fuori dal default setup, di proposito
 
-Il default setup scansiona `actions`, `java-kotlin` e
-`javascript-typescript`. Swift è rilevato (`mobile/ios/`) ma **non è
-spuntato, ed è voluto**: non va riattivato come se fosse una svista.
-
-- **Perché fallisce.** Il `Package.swift` di
-  `mobile/ios/App/CapApp-SPM`, generato da Capacitor, punta ai plugin
-  con path locali verso `mobile/node_modules/`. L'autobuild non esegue
-  `npm install` in `mobile/`, quindi `xcodebuild` (e poi il fallback
-  `swift build`) si ferma su «the package at
-  '.../node_modules/@capacitor-community/bluetooth-le' cannot be
-  accessed». Dopo il primo run fallito (2026-11-17) GitHub ha tolto
-  Swift dalla configurazione da solo, con il job «Adjust
-  Configuration» in coda al run.
-- **Perché va bene così.** Lo Swift del repo è template Capacitor
-  (`AppDelegate.swift`, `SceneDelegate.swift`, circa 70 righe): non c'è
-  taint da analizzare, e il build costava ~13 minuti di runner macOS a
-  ogni push.
-- **Il banner residuo** («Code Scanning has never received a successful
-  scan for this configuration», categoria `/language:swift`) è lo stato
-  di quella configurazione orfana, non degli altri linguaggi.
-- **Quando riaprire.** Se in `mobile/ios/App` entra Swift scritto da noi
-  (un plugin nativo nostro, logica nell'`AppDelegate`): advanced setup
-  con un `.github/workflows/codeql.yml` che fa `npm ci` in `mobile/`
-  prima di un build manuale `xcodebuild`, al posto dell'autobuild.
-
----
+Lo Swift del repo è template Capacitor e l'autobuild non installa
+`mobile/node_modules/`, da cui dipende il `Package.swift`. Si riapre quando
+entra Swift nostro, con un advanced setup che fa `npm ci` in `mobile/` prima
+di `xcodebuild`.
 
 ## Debug di CI failure opachi
 

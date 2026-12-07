@@ -1,6 +1,6 @@
 ---
 name: playwright-verify
-description: Use when you need to verify the RUNNING dev app by driving a REAL browser — checking live UI/DOM on dev.scontrinozero.it / app-dev.scontrinozero.it, running a login → onboarding → dashboard → receipt flow end-to-end, or confirming a fix works in the deployed :dev image rather than only in unit tests. Covers driving the Playwright MCP server (real headless Chromium) via curl over MCP Streamable-HTTP (session id + SSE) using the Cloudflare Access service token, injecting the service token via setExtraHTTPHeaders to reach Access-gated hosts, the browser tool inventory (screenshots work), and the hard limits (the ~5s CUMULATIVE per-session ceiling on the Cloudflare hop; Turnstile-gated login/register/reset require the dev captcha bypass). NOT for the shipped app's AdE integration, which forbids headless browsers by design.
+description: Use to verify the running dev app (dev.scontrinozero.it, app-dev.scontrinozero.it) in a real browser through the Playwright MCP server over curl with the Cloudflare Access service token: login, onboarding and receipt flows, UI checks, regenerating product screenshots. Covers transport, Access headers, gotchas and hard limits. Not for the shipped AdE integration.
 ---
 
 # playwright-verify — verifica funzionale dell'app dev con un browser reale
@@ -104,20 +104,6 @@ Avvolgi ogni sessione in `try: ... finally: cli.close()`.
 L'output di `tools/call` **ripete il codice eseguito**, header del service
 token compresi: prima di stamparlo tieni solo le sezioni `### Result`,
 `### Error` e `### Page`, o maschera `CID`/`CSEC`.
-
-## Tool principali (tutti `browser_*`)
-
-`browser_navigate`, `browser_snapshot` (accessibility tree con `ref=`),
-`browser_take_screenshot` (**funziona** — Chromium reale rasterizza),
-`browser_click`, `browser_type`, `browser_fill_form`,
-`browser_evaluate` (`function: "() => {...}"`), `browser_wait_for`
-(`{time}`/`{text}`/`{textGone}`), `browser_network_requests`,
-`browser_console_messages`, `browser_run_code_unsafe` (esegue codice Playwright
-arbitrario lato server con la firma `async (page) => {...}` — è l'escape hatch
-per tutto ciò che i tool granulari non coprono).
-
-`browser_click`/`browser_type` accettano un **selettore CSS** come `target`
-(oltre al `ref` da snapshot): puoi scriptare "alla cieca" senza snapshot.
 
 ## Raggiungere gli host dietro Cloudflare Access
 

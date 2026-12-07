@@ -48,9 +48,6 @@
  *  - Every `` skill `<name>` `` (or `skills `<name>``) citation must resolve to
  *    a directory under .claude/skills/. Only that explicit form is checked, so
  *    ordinary code spans never produce false positives.
- *  - Every skill directory must be cited at least once in CLAUDE.md or
- *    docs/architecture/ — as a plain code span is enough. Keeps the skill list
- *    in CLAUDE.md from silently going stale when a skill is added.
  */
 
 import { readdir, readFile, stat } from "fs/promises";
@@ -89,21 +86,6 @@ export function extractPathTokens(markdown) {
     tokens.add(token);
   }
   return [...tokens].sort();
-}
-
-/**
- * Extracts every inline code span of a markdown string, trimmed.
- * @param {string} markdown
- * @returns {string[]}
- */
-function extractCodeSpans(markdown) {
-  const spans = [];
-  const spanRe = /`([^`\n]+)`/g;
-  let match;
-  while ((match = spanRe.exec(markdown)) !== null) {
-    spans.push(match[1].trim());
-  }
-  return spans;
 }
 
 /**
@@ -319,9 +301,6 @@ export async function checkArchitectureDocs(rootDir) {
   const referencedBy = new Map();
   // skill name -> first doc citing it as `` skill `<name>` `` (must resolve)
   const skillRefs = new Map();
-  // every code span seen in CLAUDE.md + docs/architecture/: a skill named here
-  // counts as listed, which is what the orphan check looks for.
-  const citedInIndexDocs = new Set();
   for (const file of mdFiles) {
     let content;
     try {
@@ -346,7 +325,6 @@ export async function checkArchitectureDocs(rootDir) {
         skillRefs.set(name, `docs/architecture/${file}`);
       }
     }
-    for (const span of extractCodeSpans(content)) citedInIndexDocs.add(span);
   }
 
   // CLAUDE.md (repo root) — same code-span contract. Its rules are terse
@@ -365,7 +343,6 @@ export async function checkArchitectureDocs(rootDir) {
     for (const name of extractSkillReferences(content)) {
       if (!skillRefs.has(name)) skillRefs.set(name, "CLAUDE.md");
     }
-    for (const span of extractCodeSpans(content)) citedInIndexDocs.add(span);
   } catch {
     errors.push("Cannot read CLAUDE.md at repo root");
   }
@@ -402,7 +379,6 @@ export async function checkArchitectureDocs(rootDir) {
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
-  const readableSkills = [];
   for (const name of skillNames) {
     const displayPath = `.claude/skills/${name}/SKILL.md`;
     let content;
@@ -412,7 +388,6 @@ export async function checkArchitectureDocs(rootDir) {
       errors.push(`Cannot read skill doc: ${displayPath}`);
       continue;
     }
-    readableSkills.push(name);
     const tokens = [
       ...extractPathTokens(content),
       ...extractFrontmatterPathTokens(content),
@@ -438,17 +413,6 @@ export async function checkArchitectureDocs(rootDir) {
     if (!skillSet.has(name)) {
       errors.push(
         `Skill reference "${name}" (in ${doc}) matches no directory under .claude/skills/`,
-      );
-    }
-  }
-
-  // The reverse drift: a skill nobody lists. CLAUDE.md and the codebase map are
-  // how a session discovers which skills exist — a skill missing from both is
-  // invisible in practice, even though its description may auto-activate it.
-  for (const name of readableSkills) {
-    if (!citedInIndexDocs.has(name)) {
-      errors.push(
-        `Skill "${name}" is never cited in CLAUDE.md or docs/architecture/ — add it to the skill list (CLAUDE.md regola 26)`,
       );
     }
   }

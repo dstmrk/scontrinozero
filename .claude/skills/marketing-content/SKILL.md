@@ -1,23 +1,9 @@
 ---
 name: marketing-content
-description: Use when writing or editing marketing/SEO/GEO content or any user-facing copy that mentions plans or features, AND — just as importantly — when changing what a plan actually includes even without touching any copy: feature gating, plan labels, limits, trial terms in src/lib/plans.ts, or the server actions and dashboard pages that read it, because a gating change shipped without syncing the copy leaves a false promise on a public page. Files: the data files src/lib/help/articles.ts, src/lib/guide/articles.ts, src/lib/per/categories.ts, src/lib/confronto/comparisons.ts, src/lib/strumenti/tools.ts, pages under src/app/(marketing)/, components in src/components/marketing/ and src/components/help/, and plan/referral copy outside the marketing group (src/components/settings/referral-section.tsx). ALSO use when touching the technical SEO/GEO surface even with no copy involved: the robots/preview directives in src/app/layout.tsx metadata, the JSON-LD builders in src/components/json-ld.tsx, src/app/robots.ts, src/app/sitemap.ts, src/app/llms.txt and llms-full.txt, or the Cloudflare AI-crawler settings. Covers never promising unshipped features (conditional/roadmap wording, what is currently "in arrivo" on Pro), /help vs /guide slug separation to avoid canonical clashes, the grep checklist to sync copy after feature/label/gating changes, the permanent GEO checklist for AI-citable content (risposta secca in the first two lines, 134-167 word self-contained citable blocks front-loaded in the first 30% of the page, dated legal references, citable numbered facts), why FAQ content still matters although Google retired FAQ rich results on 7 May 2026, why /llms.txt is not a citation lever (Google Search ignores it) while blocked AI crawlers are a real incident, the max-snippet/max-image-preview preview directives as the only real control over Google's AI surfaces, AI Overviews vs AI Mode as two distinct citation engines, the content review cadence for freshness without faking dateModified, the anti-thin gate before adding a /per category (programmatic SEO, doorway-page risk), the SEO competitive positioning (depth + freshness + AI-citable answers, single /confronto landing), and LLM-generated content requiring human review (Italian, Italy-only target).
+description: Use when writing or editing marketing, SEO/GEO or any user-facing copy that mentions plans or features, or when changing what a plan includes (gating, limits, trial in src/lib/plans.ts), since the copy must follow. Also for robots, sitemap, llms.txt, JSON-LD and Cloudflare AI-crawler settings. Covers unshipped features, legal references, /help vs /guide slugs, the GEO checklist.
 ---
 
 # marketing-content — contenuti marketing & SEO
-
-## Dove vivono i contenuti (route → data file)
-
-| Route               | Scopo                           | Data file                          |
-| ------------------- | ------------------------------- | ---------------------------------- |
-| `/help`             | operativo                       | `src/lib/help/articles.ts`         |
-| `/guide`            | educativo                       | `src/lib/guide/articles.ts`        |
-| `/per/[slug]`       | categorie esercenti             | `src/lib/per/categories.ts`        |
-| `/confronto`        | comparazioni competitor         | `src/lib/confronto/comparisons.ts` |
-| `/strumenti/[slug]` | tool gratuiti (backlink-magnet) | `src/lib/strumenti/tools.ts`       |
-
-Copy che parla di piani/feature vive anche **fuori** dal gruppo
-`(marketing)/`: `src/components/marketing/`, `src/components/help/` e
-`src/components/settings/referral-section.tsx` (termini del bonus referral).
 
 ## Niente promesse di feature non live
 
@@ -132,61 +118,6 @@ erano finite in 8 punti fra `/funzionalita`, `/per` e `/guide`.
 Prima di attribuire una capability al prodotto, verificala sullo schema o sul
 componente, non sul copy vicino: le pagine `/help` sono risultate accurate
 mentre `/per` e `/funzionalita` promettevano di più.
-
-## Doppia scrittura vietata: date, prezzi, limiti di piano
-
-Un dato che vive **sia** in un data file **sia** a mano nel JSX diverge, e
-diverge in silenzio. Caso reale (audit agosto 2026): la riga visibile
-"Ultimo aggiornamento" era hardcoded in ogni `page.tsx` di `/help` e si era
-desincronizzata dal `dateModified` del registry su **19 articoli su 26** — il
-testo diceva "aprile 2026", l'`Article` JSON-LD letto da Google e dalle AI
-diceva luglio. Il freshness signal, cioè metà del vantaggio competitivo SEO,
-era rotto senza che nessun test fallisse.
-
-Fix strutturale: `HelpArticleUpdatedAt`
-(`src/components/help/article-updated-at.tsx`) deriva la data da
-`helpArticles[slug].dateModified`, stessa fonte del JSON-LD e della sitemap.
-**Non reintrodurre date scritte a mano nel JSX.** Stessa regola per i limiti
-di piano (`STARTER_CATALOG_LIMIT`, `TRIAL_DAYS` in `src/lib/plans-shared.ts`) e
-per i prezzi.
-
-**Prezzi: `src/lib/plan-prices.ts`** (issue #1106). Il listino sta lì in
-centesimi; `PLAN_PRICES` dà le etichette già formattate (`monthly`, `yearly`,
-`yearlyPerMonth` = annuale/12, `twelveMonthly`, `yearlyDiscountPercent`) e
-`schemaOrgPrice` la stringa col punto per il JSON-LD. Un formato solo,
-`29,99 €`: quello di `Intl.NumberFormat("it-IT")`, con lo spazio non
-separabile prima di € (nei test si normalizza `\u00a0`). Anche i derivati si
-leggono da lì: "da 2,50 €/mese", "−54%", "invece di 107,88 €" scritti a mano
-divergono al primo cambio di listino come i prezzi.
-
-Il gate è `src/lib/plan-copy.contract.test.ts`: scansiona tutto `src` tranne i
-test e boccia i sei importi di listino scritti a mano, con la virgola o col
-punto. Un prezzo di un concorrente che coincide col nostro (CassaDigitale a
-4,99 €/mese in `src/lib/confronto/comparisons.ts`) va nell'elenco
-`PRICE_EXEMPT` del gate, col motivo: non si riscrive come template, perché non
-è il nostro listino.
-
-**Durata della prova: `TRIAL_DAYS`.** Lo stesso gate boccia "30 giorni" scritto
-a mano accanto a prova, trial o gratis (fuori dalle righe di commento): nel
-copy si scrive `${TRIAL_DAYS} giorni`, e i 60 giorni di chi arriva con un
-referral sono `TRIAL_DAYS + REFERRAL_BONUS_DAYS`. Gli altri 30 giorni del sito
-(finestra delle analytics, tempi di cancellazione della Privacy) non c'entrano
-e il gate non li tocca. Fanno eccezione, in `TRIAL_EXEMPT`, la prova di un
-concorrente e i Termini v01: un testo legale versionato non diventa template,
-e un test fallisce se `TRIAL_DAYS` smette di coincidere con ciò che dicono,
-perché cambiare la durata della prova vuol dire una nuova versione dei Termini
-(skill `deploy-release`).
-
-Nel JSX, un'espressione che Prettier manda a capo dopo del testo perde lo
-spazio (`invece di` + a capo + `{TRIAL_DAYS}` esce "invece di30"), e il
-`{" "}` che Prettier aggiunge per salvarlo è fragile (S6772). Su una frase
-che contiene un valore derivato si scrive il pezzo come espressione unica,
-``{` invece di ${TRIAL_DAYS} giorni`}``, con lo spazio dentro la stringa.
-
-`formatUpdatedAt` formatta la stringa ISO **senza** `new Date()`: una
-data-only è parsata come UTC ma renderizzata in locale, quindi nei fusi
-negativi il giorno 01 slitta al mese precedente (e produce un mismatch di
-idratazione).
 
 ## Riferimenti normativi: una sola versione in tutto il repo
 
@@ -462,32 +393,6 @@ L'invariante è testata in `src/app/layout.test.tsx`. Se una pagina deve
 sottrarsi a una superficie AI, la leva è `nosnippet` su quella pagina, **non**
 un file o un meta tag "AI": non esistono.
 
-## `/per`: il gate anti-thin sulle pagine da template
-
-`/per/[slug]` genera 22 pagine da **un solo template**, riempito con
-`audience`, `useCase`, `obligations`, `benefits`, `faq` e `relatedHelp` presi da
-`src/lib/per/categories.ts`. È programmatic SEO, e la policy Google sulle
-doorway page e sui contenuti scalati colpisce esattamente il caso "cambia il
-nome della categoria, il resto è identico".
-
-Prima di aggiungere una categoria, due gate:
-
-1. **Il test del valore autonomo.** Questa pagina meriterebbe di esistere se non
-   avesse 21 sorelle? Se la risposta si regge solo su "copre un'altra keyword",
-   è una doorway page.
-2. **Differenziazione reale.** `obligations` e `faq` sono i campi che devono
-   divergere davvero: un ambulante e un B&B hanno obblighi fiscali diversi, non
-   lo stesso obbligo con un sostantivo scambiato. Se per una categoria nuova
-   questi campi sono la parafrasi di una categoria esistente, la mossa giusta è
-   **estendere la pagina esistente**, non aggiungerne una.
-
-Il rischio non è teorico ed è asimmetrico: all'audit di agosto 2026 `/help` è
-risultato accurato, `/per` e `/funzionalita` no. `/per` è la superficie che
-deriva per prima, perché il template rende cheap l'aggiunta e invisibile la
-diluizione. Stessa logica per `/strumenti/[slug]`, che però parte avvantaggiato:
-ogni tool fa qualcosa di diverso, quindi il valore autonomo sta nella
-funzionalità, non nel copy.
-
 ## Vantaggio competitivo SEO
 
 Il differenziatore vs competitor è **profondità + freschezza + risposte secche
@@ -555,7 +460,3 @@ posizione, guarda la sua riga nel funnel. Vale anche al contrario: una pagina
 a posizione 22 che converte all'8% merita più lavoro di una a posizione 5 che
 converte a zero. Su questo repo la conclusione si è ribaltata esattamente
 così, dopo tre giri di analisi fatti sulla sola Search Console.
-
-## Produzione contenuti
-
-Contenuti generati via LLM con **review umana**, in italiano, target Italia.

@@ -2,7 +2,7 @@
 
 > Deep-dive _on-demand_: leggilo quando tocchi uno di questi flussi. Ogni step
 > punta al file; le **regole di comportamento** restano in `CLAUDE.md` (non le
-> ripeto, le cito per numero). Per "dove sta X" → `docs/architecture/INDEX.md`.
+> ripeto, le cito per numero).
 
 ## Auth della richiesta
 
@@ -63,8 +63,7 @@
 2. `inviteCollaborator` (`src/server/collaborator-actions.ts`) rifà gli stessi
    controlli, rifiuta un'email che ha già un account (`emailHasAccount`,
    rischio accettato in `docs/architecture/accepted-risks.md`) e applica i
-   limiti di `docs/architecture/config-manifest.md` (`countTeamSeats` per la
-   prova). Salva lo SHA-256 del token in `collaborator_invites`, con un
+   limiti di posti (`countTeamSeats` per la prova). Salva lo SHA-256 del token in `collaborator_invites`, con un
    upsert su attività ed email (reinviare sostituisce token e scadenza), e
    manda `src/emails/collaborator-invite.tsx`. Se l'email non parte, l'invito
    si cancella.
@@ -307,8 +306,7 @@ Dalla Developer API: `POST /api/v1/receipts/{id}/return` (stesso servizio,
    con `src/lib/crypto.ts` e salvate in `src/db/schema/ade-credentials.ts`.
    **Ramo CIE**: login federato via SAML IdP (`loginCie` in
    `src/lib/ade/real-client.ts`, credenziali "livello 2" dell'app CIE ID),
-   conferma via **notifica push** con finestra di polling (vedi
-   `docs/architecture/config-manifest.md`). **Ramo SPID**: `connectAdeWithSpid`
+   conferma via **notifica push** con finestra di polling. **Ramo SPID**: `connectAdeWithSpid`
    adotta i cookie della webview, confronta i dati fiscali letti
    nell'adozione con la P.IVA registrata e solo allora scrive la riga `spid`
    (issue #1040). Per CIE e SPID, in `ADE_MODE=real`, la sessione entra
@@ -325,7 +323,7 @@ Dalla Developer API: `POST /api/v1/receipts/{id}/return` (stesso servizio,
 
 Un documento rimasto "pending" (es. crash dopo la chiamata AdE) viene
 riconciliato da `src/lib/services/ade-recovery.ts`, con la soglia temporale
-descritta nella skill `ade-integration` e in `docs/architecture/config-manifest.md`.
+di `getStalePendingThresholdMs()`.
 Prima di ri-sottomettere ad AdE, il recovery interroga `searchDocuments`
 (HAR di riferimento: `ricerca.har`, locale e gitignorata) e riconcilia il
 documento con la fonte di verità via
