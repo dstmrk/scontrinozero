@@ -7,7 +7,7 @@ spiega.
 
 - **1** Branch, PR, merge squash, cosa chiede conferma → hook
   `.claude/hooks/block-push-to-main.sh`, `.claude/hooks/block-commit-on-main.sh`,
-  `.claude/hooks/block-direct-merge.sh`; `CLAUDE.md` (Processo).
+  `.claude/hooks/block-direct-merge.sh`; `CLAUDE.md` (Permessi).
 - **2** Test prima dell'implementazione, un test file per ogni file con
   logica → coverage per file in `vitest.config.ts`; `CLAUDE.md` (Processo).
 - **3** Ambiguità: proponi, non chiedere a vuoto → `CLAUDE.md` (Processo).
@@ -59,4 +59,4 @@ spiega.
   `src/app/routable-segments.test.ts`.
 - **32** Ledger delle decisioni e costo nel corpo della PR → `CLAUDE.md`
   (Processo), skill `decision-ledger`; titolo → `scripts/check-pr-title.mjs`.
-- **33** Backlog nelle issue, label `ready` → `CLAUDE.md` (Processo).
+- **33** Backlog nelle issue, label `ready` → `CLAUDE.md` (Permessi).
