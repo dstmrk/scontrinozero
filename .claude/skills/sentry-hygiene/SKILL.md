@@ -1,6 +1,6 @@
 ---
 name: sentry-hygiene
-description: Use when triaging or reviewing Sentry issues for the dstmrk/scontrinozero project — periodic review of archived/ignored issues (e.g. SCONTRINOZERO-7 sat at 23 events for 5 weeks before anyone noticed it was UX, not noise), classifying a noisy issue (true bot/scanner noise → beforeSend filter with documented motivation; predictable user input → fix UX via regola 20 logAdeFailure ade_user_error; transient upstream → already covered by isTransientAdeError; client network failures → isClientNetworkFailure in src/lib/sentry-filters.ts), writing or extending the beforeSend filter in sentry.server.config.ts + src/lib/sentry-filters.ts, binding the user to the request scope with Sentry.setUser({ id }) via getAuthenticatedUser (regola 22, Users Impacted), grouping multi-step AdE flows with a flow fingerprint (regola 23, sentryFingerprint via logAdeFailure + Sentry.withScope in src/lib/logger.ts), validating the pino → Sentry Logs drain after a telemetry rollout via /api/health/sentry-sentinel (regola 21), running post-deploy smoke (live + env + drain via regole 21+25, procedure in the deploy-release skill), or looking up Sentry events via the Sentry MCP (mcp__Sentry__search_issues, search_events, get_sentry_resource) using the canonical query patterns (errorClass:ade_user_error / ade_transient / ade_failure / sentinel; sentinelId:<id>; flow-derived fingerprint).
+description: Use when triaging Sentry issues or transactions for dstmrk/scontrinozero: classifying archived or noisy issues (bot noise to a beforeSend filter, user input to UX and warn, transient upstream, client network failures), runtime warnings in container logs, and looking up events through the Sentry MCP with the repo's canonical queries.
 ---
 
 # sentry-hygiene — Review e classificazione delle issue Sentry
@@ -486,48 +486,6 @@ reale non muove il grafico di un pixel finché il primo posto è occupato da
 questo. Una dashboard che non può mostrare una regressione è una dashboard
 spenta.
 
-## `Sentry.setUser({ id })` su ogni richiesta autenticata (regola 22)
-
-Tutte le server action e i route handler che chiamano
-`getAuthenticatedUser()` bindano automaticamente l'auth user UUID allo scope
-Sentry della richiesta: il bind è già **dentro** `getAuthenticatedUser` in
-`src/lib/server-auth.ts` — non va rifatto a mano, va solo non aggirato.
-
-Senza questo `Users Impacted` resta a 0 su ogni issue: tutte e 10 le issue
-Sentry analizzate (SCONTRINOZERO-7 a -H) avevano `Users: 0` anche quando il
-bug toccava più utenti in 2 minuti — il triage non poteva prioritizzare per
-impatto.
-
-Passare **solo `id`** (UUID opaco di Supabase Auth): niente
-`email`/`username`/`ip`, coerente con l'**allowlist** `SAFE_KEYS` di
-`src/lib/logger.ts` (solo le chiavi elencate raggiungono Sentry; `ip` è escluso
-di proposito a favore di `ipHash`) e con la policy GDPR. Per le route che usano auth diversa
-(es. Bearer API key in `/api/v1/*`) il fix è analogo ma puntuale a ciascun
-handler — **non** propagare l'`apiKeyId` come `user.id`.
-
----
-
-## Fingerprint per flow multi-step (regola 23)
-
-I flow AdE (login → wizard → submit) generano errori in step diversi: Sentry
-li raggruppa per `message + stack`, quindi `wizardTemplate failed 500` e
-`setUserChoice failed 500` finiscono in 2 issue distinte anche se parte della
-stessa onboarding fallita (SCONTRINOZERO-9 + -A, trace_id 5efe8519…).
-
-Per evitarlo, **passa `flow: "<nome-flow>"` nel context di `logAdeFailure()`**
-(`src/lib/ade/log-failure.ts`): sul ramo `ade_failure` viene iniettato
-`sentryFingerprint: [flow, "ade_failure"]` nel payload pino, e
-`captureToSentry` in `src/lib/logger.ts` lo applica via
-`Sentry.withScope(s => s.setFingerprint(...))`. I rami warn
-(transient/user_error) ignorano `flow`: non salgono a Sentry.
-
-Flow già instrumentati: `onboarding-verify` (verifyAdeCredentials),
-`emit-receipt` (receipt-service), `void-receipt` (void-service). Per nuovi
-flow scegli uno **slug stabile** (no spazi, no version): cambia il
-fingerprint = perdi la continuità storica del group.
-
----
-
 ## Lookup puntuale via Sentry MCP
 
 Query canoniche, già supportate dai tag che il repo emette:
@@ -691,16 +649,6 @@ fix su ipotesi). Il sorgente non basta, i listener arrivano dalle dipendenze:
 5. Sentry si instrumenta solo con la DSN valorizzata: senza
    `NEXT_PUBLIC_SENTRY_DSN` (baked al build, regola 18) mancano 2 listener su
    8 e il censimento risulta falsato.
-
----
-
-## Smoke post-deploy → skill `deploy-release`
-
-La procedura canonica dei tre probe (live + env + drain, regole 21+25) vive
-nella skill `deploy-release`. Lato Sentry, la validazione del drain è:
-cerca `errorClass:sentinel sentinelId:v$VERSION` (dataset `logs` **e**
-pannello issues) entro ~5 min dal deploy; se la sentinella non appare →
-integrazione rotta, rollback o riapri la PR.
 
 ---
 

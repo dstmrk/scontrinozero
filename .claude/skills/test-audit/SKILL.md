@@ -1,6 +1,6 @@
 ---
 name: test-audit
-description: Use when deciding whether a test earns its place — before adding or changing a test (authoring gate - which observable contract, which credible regression, why existing proof misses it), when reviewing a PR that adds tests, when a test breaks on a behavior-preserving refactor, when pruning or consolidating a suite, or when auditing the test surface of a module or of the whole repo (a suite in `tests/unit/` or a second colocated suite that duplicates the module's own, copied inventories like `toHaveLength(92)` on the sitemap, tests that configure the library themselves instead of using the production config, weak negatives `expect(result.error).toBeDefined()`, test-only production seams such as an exported reset of a module singleton). Covers the retention bar (AdE protocol, money, migrations, RLS, security, public `/api/v1`, `*.contract.test.ts` source inspection), the R/F/C/D ledger, the mutation check, and how deletions interact with the per-file 80% coverage gate. NOT about Vitest mechanics (mocks, fake timers, waitFor) — that is testing-patterns.
+description: Use when deciding whether a test earns its place: before adding or changing a test, reviewing a PR that adds tests, a test that breaks on a behaviour-preserving refactor, or pruning and auditing a suite. Covers the authoring gate, patterns to reject, the retention bar and the audit workflow. Not about Vitest mechanics (that is testing-patterns).
 ---
 
 # test-audit — un test deve proteggere un contratto, non una riga
@@ -109,8 +109,8 @@ Ognuno con un esempio trovato nel repo, perché si riconosce meglio così.
 - **Duplicati tra livelli.** Lo stesso contratto in una suite colocata e
   in una di `tests/unit/` (com'era `isValidUuid`, in `src/lib/uuid.test.ts`
   e in una gemella eliminata a novembre 2026). Ogni modifica al modulo paga due suite,
-  ognuna con i suoi mock (`testing-patterns`, sezione rate limit: "mockare
-  il limiter in tutti").
+  ognuna con i suoi mock (skill `testing-patterns`: un rate limit nuovo va
+  mockato in tutte).
 - **Seam solo per i test.** Export di produzione senza chiamanti di
   produzione, che azzerano solo variabili del modulo. Così erano
   `_resetStripeForTest` e `_resetResendForTest`, tolti a novembre 2026
@@ -131,7 +131,6 @@ Statico o lento non è un motivo per cancellare. Restano:
   `src/db/schema/*.test.ts`, `scripts-migrate.test.ts`).
 - Sicurezza: CSP, redazione log, limiti di body, rate limit, IDOR, cifratura.
 - Contratto pubblico `/api/v1` (consumer esterni, regola 28b).
-- Default e soglie in `docs/architecture/config-manifest.md`.
 - Gate di repo: `check-architecture-docs`, `next-config-imports`,
   `instrumentation` (confine edge), hook test.
 - **Ispezione del sorgente** (`*.contract.test.ts`, `readFileSync` sul

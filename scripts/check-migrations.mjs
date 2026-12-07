@@ -1,12 +1,60 @@
 /**
- * Validates that every SQL file in supabase/migrations/ is registered in
- * meta/_journal.json and vice versa. Exits with code 1 on any mismatch.
+ * Validates supabase/migrations/. Exits with code 1 on any finding.
+ *
+ * - every SQL file is registered in meta/_journal.json and vice versa;
+ * - the journal is contiguous (idx 0..n-1) and each tag starts with its idx;
+ * - no file uses CONCURRENTLY: scripts/migrate.ts wraps every file in a
+ *   transaction, where CREATE INDEX CONCURRENTLY cannot run;
+ * - from FIRST_RERUNNABLE on, a file can be applied twice: CREATE TABLE,
+ *   CREATE INDEX and ADD COLUMN carry IF NOT EXISTS, unless the ADD COLUMN
+ *   sits in a DO block guarded on information_schema.columns (the pattern
+ *   that binds a backfill to the creation of its column).
  *
  * Run: node scripts/check-migrations.mjs
  */
 
 import { readdir, readFile } from "fs/promises";
 import { join } from "path";
+
+/** First migration written to be re-runnable; the older ones predate it. */
+export const FIRST_RERUNNABLE = 14;
+
+const RERUN_RULES = [
+  { re: /\bCREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/gi, label: "CREATE TABLE" },
+  {
+    re: /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?!IF\s+NOT\s+EXISTS)/gi,
+    label: "CREATE INDEX",
+  },
+  { re: /\bADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)/gi, label: "ADD COLUMN" },
+];
+
+/**
+ * @param {string} name  file name, e.g. 0049_x.sql
+ * @param {string} sql
+ * @returns {string[]}
+ */
+export function checkSqlFile(name, sql) {
+  const errors = [];
+  const code = sql.replaceAll(/--.*$/gm, "");
+  if (/\bCONCURRENTLY\b/i.test(code)) {
+    errors.push(
+      `${name}: CONCURRENTLY cannot run inside the transaction scripts/migrate.ts opens for each file`,
+    );
+  }
+  const number = Number.parseInt(name, 10);
+  if (!(number >= FIRST_RERUNNABLE)) return errors;
+  const guardedAddColumn = /information_schema\.columns/i.test(code);
+  for (const { re, label } of RERUN_RULES) {
+    if (label === "ADD COLUMN" && guardedAddColumn) continue;
+    for (const match of code.matchAll(re)) {
+      const shown = match[0].trim().replaceAll(/\s+/g, " ");
+      errors.push(
+        `${name}: ${shown} without IF NOT EXISTS — a migration must survive a second run (or guard ADD COLUMN in a DO block on information_schema.columns)`,
+      );
+    }
+  }
+  return errors;
+}
 
 /**
  * @param {string} migrationsDir  Absolute path to supabase/migrations/
@@ -44,7 +92,16 @@ export async function checkMigrations(migrationsDir) {
     };
   }
 
-  const journalTags = (journal.entries ?? []).map((e) => e.tag).sort();
+  const entries = journal.entries ?? [];
+  entries.forEach((entry, position) => {
+    const prefix = String(position).padStart(4, "0") + "_";
+    if (entry.idx !== position || !String(entry.tag).startsWith(prefix)) {
+      errors.push(
+        `Journal entry "${entry.tag}" has idx ${entry.idx} at position ${position}: entries must be contiguous and each tag must start with "${prefix}"`,
+      );
+    }
+  });
+  const journalTags = entries.map((e) => e.tag).sort();
 
   // 3. SQL files missing from journal
   for (const tag of sqlFiles) {
@@ -64,6 +121,18 @@ export async function checkMigrations(migrationsDir) {
     }
   }
 
+  // 5. SQL the runner can apply, and apply again
+  for (const tag of sqlFiles) {
+    let sql;
+    try {
+      sql = await readFile(join(migrationsDir, `${tag}.sql`), "utf-8");
+    } catch {
+      errors.push(`Cannot read ${tag}.sql`);
+      continue;
+    }
+    errors.push(...checkSqlFile(`${tag}.sql`, String(sql)));
+  }
+
   return { ok: errors.length === 0, errors };
 }
 
@@ -73,17 +142,17 @@ if (isMain) {
   const migrationsDir = join(process.cwd(), "supabase", "migrations");
   checkMigrations(migrationsDir).then((result) => {
     if (!result.ok) {
-      console.error("❌ Migration journal check failed:");
+      console.error("❌ Migration check failed:");
       for (const err of result.errors) {
         console.error(`   - ${err}`);
       }
       console.error(
-        "\nFix: run `npm run db:generate` or update supabase/migrations/meta/_journal.json manually.",
+        "\nMigrations are handwritten: fix the SQL or supabase/migrations/meta/_journal.json by hand.",
       );
       process.exit(1);
     }
     console.log(
-      "✅ Migration journal check passed: all SQL files are registered.",
+      "✅ Migration check passed: journal consistent, SQL re-runnable.",
     );
   });
 }

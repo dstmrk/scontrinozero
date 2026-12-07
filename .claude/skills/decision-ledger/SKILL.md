@@ -1,6 +1,6 @@
 ---
 name: decision-ledger
-description: Use when closing out a task and handing work back to the user — writing the PR title or description, summarizing what was built, auditing the decisions taken where the prompt or the spec was silent, or reporting the size/cost of a change. Covers the squash-only merge setup (merge commits and rebase are disabled, the commit message comes from the PR title and body, so the PR title is the commit subject and needs a conventional-commit prefix in Italian, the body must be written at ~70 columns and free of HTML entities because GitHub rewraps it at ~72 and destroys list indentation, and both must be written before the merge because afterwards they are immutable history), the choices ledger (what counts as a decision vs. an implementation detail, the entry format, triage into solida/da-rivedere/serve-l-utente with a confidence, ordering least-confident first, why "it works" is not a verdict, why an empty ledger on substantial work is a symptom), where each entry goes afterwards (PR body, promoted into the owning skill as a durable invariant, or a new GitHub issue), how to file a finding as a GitHub issue (self-contained body, priority and category labels, never the `ready` label, check open issues and accepted risks first, the Closes keyword only for a full fix), and the mandatory cost table (added/deleted/net split across production code, comments, tests, docs, plus the new structural surfaces the user now owns). CLAUDE.md regola 32.
+description: Use when handing work back: writing the PR title and body, auditing decisions taken where the spec was silent, filing a finding as a GitHub issue, or reporting the cost of a change. Covers the ledger format and triage, the cost table, the squash-merge text constraints and auto-merge timing.
 ---
 
 # decision-ledger — consegna le decisioni, non il diff
@@ -76,91 +76,28 @@ changelog delle modifiche. Quelli si riportano altrove: il ledger contiene
 
 ## Il corpo della PR è un messaggio di commit
 
-Il repo mergia **solo in squash** (merge commit e rebase sono disabilitati), con
-il messaggio del commit preso da titolo e descrizione della PR. Quindi il corpo
-della PR non è una nota di passaggio: diventa **storia git**, la stessa che
-raggiungi con `git log` e a cui ti porta `git blame` da una riga sospetta. È il
-motivo per cui il ledger vive lì e non in un file dedicato accanto alle issue
-e a `docs/architecture/`: un terzo posto dove scrivere sarebbe un terzo posto
-che invecchia, e non servirebbe comunque a niente in più.
+Il repo mergia solo in squash: titolo e corpo diventano il commit su `main`,
+quello che `git blame` mostrerà. Il titolo lo controlla la CI
+(`scripts/check-pr-title.mjs`); il corpo no, quindi:
 
-Tre conseguenze operative.
+- GitHub lo rimanda a capo a ~72 colonne e perde l'indentazione delle
+  continuazioni: scrivi a ~70, bullet di una riga o paragrafi con un lead-in
+  in grassetto, niente entità HTML; le tabelle strette sopravvivono.
+- Un tag JSX che sembra sparito rileggendo dall'API c'è ancora in git
+  (`git log -1 --format=%B`): verifica lì prima di riscrivere.
+- Si scrive prima del merge: dopo è storia immutabile.
 
-**Il titolo della PR è il soggetto del commit.** Va scritto come tale: prefisso
-conventional-commit e italiano, come i commit del repo (`docs: …`, `fix(ade):
-…`). Un titolo generato in automatico, in inglese e senza prefisso, finisce su
-`main` per sempre.
+**Auto-merge.** Il tool rifiuta una PR già `clean` e il merge diretto è
+bloccato dall'hook, quindi si abilita subito dopo la creazione, con il corpo
+già completo, mentre la CI gira. Su una PR di sola doc il verde arriva in
+~15 s: un cambio di decisione o di costo va nel corpo prima del push che lo
+porta. Nello stesso turno incolli in chat ledger e costo. Se la PR è già
+`clean`, lo dici e il merge è dell'utente; fa eccezione una PR di Dependabot,
+che mergi in squash con `expectedHeadSha`. Un branch `behind` lo riallinei tu
+con un merge di `main`.
 
-**Il corpo va scritto per come GitHub lo riscrive, non per come si legge sul
-web.** Nel trasformarlo in messaggio di commit GitHub **rimanda a capo il testo
-a ~72 colonne**, e lo fa in modo grezzo: spezza le frasi a metà parola-chiave e
-**perde l'indentazione di continuazione** delle liste. Misurato sul commit
-`a5910d6`, dove un corpo scritto a 80 colonne è arrivato su `main` con le
-continuazioni dei bullet a colonna zero (3 righe su tutto il corpo hanno
-mantenuto l'indent) e una riga contenente la sola parola "e". Come prosa si
-legge; come documento strutturato no. Quindi:
-
-- scrivi a **~70 colonne**, così il riflusso di GitHub non ha niente da tagliare;
-- **niente significato affidato all'indentazione**: bullet di una riga sola,
-  oppure paragrafi con un lead-in in grassetto al posto delle liste con
-  continuazione;
-- niente entità HTML (`&#34;`, `&gt;`) lasciate da un editor;
-- i tag in stile HTML **sembrano** spariti quando rileggi corpo o messaggio di
-  commit dagli strumenti GitHub, ma è un artefatto di **lettura**, non un
-  danno allo storage. Misurato sulla PR #896: un commit contenente
-  `` `<PaymentMethodSelector/>` `` torna dall'API senza il tag, mentre
-  `git log -1 --format=%B` sullo stesso commit ce l'ha. Prima di "riparare" un
-  testo che sembra mangiato, **verificalo contro git**: rincorrere l'artefatto
-  costa un giro di modifiche inutili. Nel dubbio su un corpo di PR, che in git
-  non c'è, cita i componenti JSX per nome in prosa — costa nulla e toglie
-  l'ambiguità;
-- le tabelle sopravvivono, perché le loro righe sono già corte: tienile strette.
-
-**Si scrive prima del merge.** Dopo, è storia immutabile: correggerla vuol dire
-riscrivere `main`, cioè non si fa. Il ledger non è un commento da aggiungere
-quando ci si ricorda.
-
-**Con l'auto-merge (regola 1) il ledger va anche in chat.** Abilitando
-`enable_pr_auto_merge` il merge parte appena i required checks sono verdi,
-quindi l'utente può leggere il corpo della PR dopo che è diventato storia.
-Scrivi titolo e corpo definitivi, **poi** abiliti l'auto-merge, e nello stesso
-turno incolli in chat il ledger e la tabella del costo. Una decisione che
-l'utente ribalta dopo il merge si corregge con una nuova PR, non riscrivendo
-`main`.
-
-**L'auto-merge si abilita subito, mentre la CI gira.** `enable_pr_auto_merge`
-rifiuta una PR già in stato `clean` ("auto-merge only applies when checks are
-pending"), e il merge diretto è bloccato da `block-direct-merge.sh`: se aspetti
-i check verdi per abilitarlo, la PR resta ferma finché l'utente non la mergia
-a mano. Successo il 03/11/2026 con #1152 e #1153. Quindi il corpo con il
-ledger si scrive completo già in `create_pull_request`, e l'auto-merge si
-abilita nella chiamata successiva, senza niente in mezzo: la finestra è di
-pochi secondi. Misurato il 20/11/2026: su #1242 la chiamata a ~7s dalla
-creazione è passata; su #1243, a ~40s e accodata a un `update_pull_request`,
-i job veloci erano già verdi e CodeQL ancora in corso, lo stato era
-`unstable` e il tool l'ha rifiutata come "required checks are failing"
-senza alcun check rosso. Se un push successivo cambia una decisione o il
-costo, aggiorni il corpo **prima** del push, non dopo: l'auto-merge parte al
-verde e non aspetta il testo, e su una PR di sola doc il verde arriva in
-~15s. Sempre su #1243 il corpo aggiornato subito dopo il push è arrivato
-tardi: lo squash su `main` porta la tabella del costo vecchia. Se la PR è
-già `clean`, lo dici in chat e il merge è dell'utente. Fa eccezione una PR
-di Dependabot `clean`: la mergi tu con `merge_pull_request`, `merge_method`
-`squash` ed `expectedHeadSha` uguale allo SHA di testa; l'hook rilegge la PR
-da GitHub e blocca tutto il resto. Se invece è `behind`, Dependabot non la
-riallinea da solo (rebasa solo sui conflitti): `update_pull_request_branch`,
-i check ripartono e abiliti l'auto-merge come per ogni PR. Il commit di
-merge non suo ferma i rebase automatici di Dependabot su quella PR, che va
-bene per una PR che stai chiudendo.
-
-**Branch `behind`: l'auto-merge non riallinea.** Lo fai tu con un merge di
-`main` nel branch.
-
-> ⚠️ Lo squash crea un commit **nuovo**: il branch mergiato non è un antenato di
-> `main`. Riusarlo per il lavoro successivo ripropone il diff già mergiato. Per
-> un follow-up si riparte da `main`
-> (`git checkout -B <branch> origin/main`), sempre, anche tenendo lo stesso
-> nome.
+Lo squash crea un commit nuovo: il branch mergiato non è antenato di `main`,
+e un follow-up riparte da `origin/main` anche tenendo lo stesso nome.
 
 ## Dove finisce ogni voce
 

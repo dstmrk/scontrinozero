@@ -38,7 +38,6 @@ codice nativo nostro), `AI-AND-LLM` (l'app non invoca LLM; il workflow
 ## Superficie da cui parte la recon
 
 Punti di partenza, non una checklist: la recon li verifica sul codice.
-`docs/architecture/INDEX.md` resta la mappa.
 
 | Sottosistema        | Boundary da attaccare                                                                      | Dove                                              |
 | ------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------- |

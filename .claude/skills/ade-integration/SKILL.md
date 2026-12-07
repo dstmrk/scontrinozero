@@ -1,6 +1,6 @@
 ---
 name: ade-integration
-description: Use when working with the Agenzia delle Entrate (AdE) "Documento Commerciale Online" integration — editing files under src/lib/ade/ or the emit/void/recovery orchestration in src/lib/services/, handling Fisconline credential encryption/decryption, rotating ENCRYPTION_KEY via scripts/rotate-encryption-key.ts, working on the CIE login branch (loginCie federated SAML flow, push polling, the interactive session store in src/lib/ade/interactive-session-store.ts shared by CIE and adopted SPID sessions, isInteractiveSessionMissing pre-check and the reauthRequired outcome), reverse-engineering AdE HTTP flows from HAR captures (login_cie.har, ricerca.har, etc. — local-only, gitignored), wiring the RealAdeClient/MockAdeClient adapter for ADE_MODE=real|mock, tuning the stale-pending recovery (getStalePendingThresholdMs, reconcileSaleDocument/reconcileVoidDocument in src/lib/services/ade-recovery.ts), or debugging production AdE 4xx/5xx errors. Covers why no headless browser is allowed and the diagnostic-logging-first debug pattern.
+description: Use when touching the Agenzia delle Entrate integration: src/lib/ade/, the emit/void/return/recovery services in src/lib/services/, Fisconline/CIE/SPID sessions, credential encryption and ENCRYPTION_KEY rotation, HAR analysis, or production AdE errors. Covers why there is no headless browser and the diagnostic-logging-first debug method.
 ---
 
 # ade-integration — Integrazione Agenzia delle Entrate, mock, debug
@@ -43,20 +43,6 @@ vincoli di design, sono quelle che il codice già rispetta — e che una
    non c'è sessione AdE né chi sappia se la vendita è avvenuta davvero.
 3. **Nessuna alterazione** dei dati trasmessi né di quanto l'AdE genera in
    risposta. Il progressivo e l'esito sono sempre quelli dell'Agenzia.
-
----
-
-## Pattern adapter/strategy per ambiente sandbox
-
-L'integrazione AdE usa `AdeClient` con due implementazioni:
-
-- **`RealAdeClient`** — invia davvero all'AdE (produzione)
-- **`MockAdeClient`** — esegue **tutta la logica** (validazione, formattazione,
-  preparazione payload) ma si ferma prima dell'invio HTTP, restituendo una
-  risposta simulata
-
-Controllato da `ADE_MODE=real|mock` (env var). Il codice in sandbox è
-**identico** a quello in produzione, cambia solo l'ultimo step.
 
 ---
 
@@ -765,111 +751,6 @@ Stessa famiglia: le quantità del reso arrivano allineate per indice alle
 righe del **DB**, il mapper le applica a quelle dell'**AdE**. Il servizio
 confronta per indice quantità e aliquota prima di trasmettere — non il
 prezzo, che fino alla v1.7.0 viaggiava moltiplicato per la quantità.
-
-## Recovery stale-pending: riconciliazione pre-retry (implementata)
-
-AdE non accetta idempotency-key nel payload: se una `submitSale`/`submitVoid`
-era arrivata ad AdE ma la response si è persa (timeout, container kill), un
-retry cieco creerebbe un documento fiscale duplicato — **irreversibile**.
-Il recovery in `src/lib/services/ade-recovery.ts` chiude questa finestra con
-**due strati**, entrambi già in produzione:
-
-1. **Gate di freschezza** — `getStalePendingThresholdMs()`: una row
-   PENDING/ERROR entra nel recovery path solo se più vecchia di **30 min**
-   (sopra la durata tipica di una sessione AdE; un retry sotto soglia ritorna
-   `PENDING_IN_PROGRESS`). Override per test/E2E:
-   `STALE_PENDING_THRESHOLD_MINUTES=5`. Soglia condivisa da
-   `src/lib/services/receipt-service.ts` e `src/lib/services/void-service.ts`
-   per evitare drift. Il claim del documento è un CAS ottimistico su
-   `updated_at` (`claimStaleDocument`): serializza retry concorrenti senza
-   tenere lock DB durante la HTTP AdE (2-5s).
-   **Eccezione (solo emissione, migrazione 0048):** una riga `ERROR` con
-   `not_transmitted_reason` valorizzato salta il gate. Il motivo lo scrive
-   `notTransmittedReason(err)` (`src/lib/ade/error-messages.ts`) solo quando
-   l'emissione si è fermata al login o sull'utenza **e** nessun tentativo
-   precedente sulla riga può essere arrivato all'AdE (`noPriorTransmission`:
-   primo tentativo, o recovery di una riga che aveva già il motivo). Il claim
-   lo azzera nello stesso UPDATE: senza, un secondo retry concorrente
-   vedrebbe ancora il motivo e vincerebbe un secondo claim mentre il primo
-   ritrasmette. Una riga `ERROR` senza motivo (storica, o esito ignoto) resta
-   sul gate dei 30 minuti.
-2. **Riconciliazione pre-retry** — prima di ri-sottomettere, il recovery
-   interroga AdE via `searchDocuments` (HAR: `ricerca.har`) e riconcilia con
-   `reconcileSaleDocument`/`reconcileVoidDocument`: se AdE aveva già accettato
-   → finalize-only (nessun duplicato fiscale); se non trovato → re-submit;
-   lookup ambiguo o fallito → resta PENDING (fail-safe). Logging esplicito al
-   rientro in recovery senza `adeTransactionId` per audit (PR #653,
-   ormai risolto — vedi `docs/architecture/data-flows.md`).
-
-3. **Ingresso** — il recovery è **pull-based**: si attiva solo quando un
-   secondo tentativo collide sul vincolo UNIQUE
-   `(business_id, idempotency_key)`. È la parte che si dimentica più
-   facilmente, ed è costata il bug chiuso nella PR #904: la cassa coniava
-   una chiave nuova a ogni submit, quindi nessun retry collideva e ogni fallimento lasciava una
-   riga `PENDING` che nessuno avrebbe riconciliato mai. **La chiave di
-   idempotenza è parte del meccanismo di recovery, non solo una misura
-   anti-doppione**: se cambi come viene generata, stai cambiando anche quello.
-   Oggi la genera `useCartIdempotencyKey` (`src/hooks/`), stabile per carrello
-   con due rotazioni obbligatorie — a emissione riuscita (senza, due vendite
-   identiche di fila riusano la chiave e la seconda non emette nulla) e a ogni
-   modifica del carrello (senza, un ritocco produce
-   `IDEMPOTENCY_PAYLOAD_MISMATCH` e blocca l'utente). Il dialog di annullo
-   tiene la chiave stabile per la vita del dialog e non ha mai avuto il
-   problema.
-4. **Verifica manuale** — `src/lib/services/pending-verification.ts` è la
-   stessa riconciliazione, ma chiamata **dall'esercente** invece che da una
-   collisione: chiude le righe che il pull non raggiunge. Contratto diverso di
-   proposito — un "nessun match" porta a `ERROR` e all'invito a riemettere,
-   **mai** a un `submitSale`, perché ri-sottomettere è irreversibile e non è
-   una decisione da prendere per conto suo. Su candidati multipli mostra la
-   lista e non sceglie: chi sta al banco è l'unico che sa se la vendita è
-   avvenuta. Uno sweep in `instrumentation-node.ts` e un avviso su `/admin` contano
-   le righe rimaste in sospeso; lo sweep **conta e basta**, perché fuori da una
-   richiesta utente non c'è una sessione AdE e non c'è nemmeno chi sa
-   rispondere.
-
-5. **I due canali hanno protocolli di idempotenza opposti** — e una capability
-   di recovery scritta per uno non copre l'altro. La cassa **ruota** la chiave
-   a ogni retry (vedi punto 3), quindi il pull non scatta mai e serve il banner
-   del dashboard; la Developer API **impone di riusarla** (`DEVELOPER.md`,
-   "Ritenta sempre con la stessa `idempotencyKey`"), quindi lì il retry
-   dovrebbe entrare nel recovery da solo.
-
-   ⚠️ **"Impone" non è "garantisce", e il solo consumer API in produzione non
-   obbedisce.** Misurato sul DB il 22/09/2026
-   (`docs/architecture/accepted-risks.md`): quattro righe
-   `PENDING` dal 4 agosto, tutte via Developer API, due coppie con lo stesso
-   `request_hash` a 57 e 20 secondi di distanza — cioè un client che ritenta
-   dopo un timeout con una `idempotencyKey` **nuova** ogni volta. Ogni retry
-   apre una riga nuova invece di rientrare nel recovery di quella vecchia, ed è
-   la mossa che `receipt-service.ts` chiama in un commento "rischio doppione
-   fiscale". Quindi il canale API si comporta **come la cassa**, non come il suo
-   contratto: quando progetti una capability di recovery, il protocollo che
-   conta è quello che i client **eseguono**, non quello che `DEVELOPER.md`
-   prescrive. Corollario operativo: lo sweep di `pending-verification.ts`
-   **conta e logga**, non riconcilia — la chiusura di una riga orfana passa
-   sempre da un umano su `/admin`, e il `warn` non arriva a nessuno (regola 20:
-   fuori da Sentry per costruzione).
-
-   Il buco è simmetrico e non è la riconciliazione: è
-   **trovare la riga**. Un client API che smette di ritentare lascia un
-   `PENDING` che l'elenco pubblico non mostra — filtra `ACCEPTED`/
-   `VOID_ACCEPTED` — e di cui non ha mai ricevuto l'id. Per questo l'envelope
-   d'errore v1 porta `documentId` sugli esiti ancora aperti e
-   `GET /api/v1/receipts` accetta `?status=PENDING`
-   (`listStatusValues` in `src/lib/api-v1-helpers.ts`). Regola generale: quando
-   aggiungi un modo di chiudere le righe orfane, chiediti **da quale canale
-   nascono** e verifica che da quel canale siano visibili — non che esista da
-   qualche parte una schermata che le mostra.
-
-Storia: prima della riconciliazione la soglia dei 30 min era l'**unica**
-mitigazione e il duplicato restava possibile oltre soglia. Se tocchi questo
-flusso, l'invariante da testare è: nessun percorso chiama `submitSale`/
-`submitVoid` su un documento che AdE ha già accettato — **e** nessun percorso
-può lasciare una riga `PENDING` senza che qualcuno, prima o poi, la veda **dal
-canale da cui è nata**.
-
----
 
 ## Leggere l'archivio AdE dentro la sessione di un esercente
 

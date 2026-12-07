@@ -1,28 +1,9 @@
 ---
 name: deploy-release
-description: Use when deploying or releasing ScontrinoZero — tagging vX.Y.Z, building/pushing the Docker image to GHCR, docker compose on the VPS or the dev Raspberry Pi (deploy/dev/), passing NEXT_PUBLIC_* build-args (baked at build vs read at runtime, present-but-empty "" pitfalls where a ?? default never fires), identity env fail-fast validation (assertIdentityEnv in src/lib/identity-env.ts called from src/instrumentation-node.ts), the mandatory post-deploy smoke (live + env + drain probes on /api/health/live, /api/health/env, /api/health/sentry-sentinel), Turnstile site-key/secret pairing for the :dev widget, env handling in next.config.ts, or updating the T&C / Privacy Policy version (CURRENT_TERMS_VERSION in src/server/auth-actions.ts).
+description: Use when deploying or releasing: tagging vX.Y.Z, the Docker image and compose on the VPS or the dev Raspberry Pi, NEXT_PUBLIC_* build args vs runtime env, the post-deploy smoke probes, Docker port binding, Sentry DSN rotation, Cloudflare edge config, T&C version updates, the Supabase Send Email Hook.
 ---
 
 # deploy-release — rilasci, env d'identità, smoke post-deploy, T&C
-
-## Deploy produzione/sandbox (tag-based)
-
-```
-sviluppo → PR → merge main → CI
-git tag vX.Y.Z → GitHub Actions: build Docker + push GHCR
-VPS (Cloudflare Access SSH):
-  cd /opt/scontrinozero && docker compose pull && docker compose up -d
-```
-
-## Deploy dev (push-based, Raspberry Pi)
-
-A differenza di prod/sandbox (tag-based), **dev traccia `main`**: a ogni push
-(commit o merge di PR) `deploy-dev.yml` builda l'immagine **arm64** su runner
-`ubuntu-24.04-arm`, la pubblica come `ghcr.io/dstmrk/scontrinozero:dev` e
-notifica il Pi via webhook firmato (HMAC + Cloudflare Access). Sul Pi
-`adnanh/webhook` (systemd) esegue `docker compose pull && up -d`. Stessa
-immagine di prod, solo arch diversa; tutte le differenze d'ambiente vivono nel
-`.env` runtime. File e istruzioni in `deploy/dev/README.md`.
 
 ## Env: baked al build vs runtime
 
@@ -57,48 +38,15 @@ riconosciuta) o `invalid-input-response` (token di un altro widget), e ogni
 login fallisce con "Verifica CAPTCHA fallita". Diagnosi dall'`errorClass` in
 `auth-actions.ts` (`captcha_verification_failed`).
 
-## Present-but-empty e next.config.ts (regola 18)
+## Env d'identità presente ma vuota (regola 18)
 
-Un `?? default` **non** scatta se la variabile è presente ma **vuota** (`""`):
-nel `Dockerfile` bakare un default reale nell'`ARG`/`ENV` o **non** esportarla
-affatto quando assente, altrimenti prod/sandbox bakano una stringa vuota
-(CORS origin / reporting endpoint vuoti — PR #560).
-
-Il `""` bakato non resta nel builder: Next inlinea ogni `NEXT_PUBLIC_*`
-letta in forma statica (`process.env.NEXT_PUBLIC_X`) **anche nel bundle
-server**, e l'ENV del runtime non lo sovrascrive. Verificato sul chunk di
-`auth-actions`: `process.env.APP_HOSTNAME??""??"app.scontrinozero.it"`, cioè
-link di reset password `https:///callback` in prod. Per questo tutti gli
-`ARG` d'identità nel `Dockerfile` hanno un default prod reale; il sintomo
-visibile era un `critical` "Malformed trusted hostname env var" nel log del
-job Deploy. Lato codice, un consumer di env d'identità usa un helper
-empty-safe (`pickHostnameEnv`, `parseTrustedHostnameEnv`), mai `??`.
-
-E `next.config.ts` **non** può importare moduli con alias `@/`: la
-transpilation del config non li risolve e `next build` fallisce _prima_ di
-generare le route — usare import relativi (PR #536). Vale per tutto ciò che
-il config carica **anche indirettamente**: `hostname-env.ts` porta dentro
-`logger.ts` e da lì `request-context.ts`, che con un `@/` ha rotto la build
-il 10/11/2026. Gate: `tests/unit/next-config-imports.test.ts` segue il grafo
-degli import relativi dal config e fallisce sul primo `@/` raggiunto.
-
-## Validazione fail-fast al boot (regola 24)
-
-Le env che producono URL/redirect (`NEXT_PUBLIC_APP_URL` + le 6 varianti
-`*_HOSTNAME`) sono validate da `assertIdentityEnv()` in
-`src/lib/identity-env.ts`, chiamato come **prima istruzione** di `registerNode()`
-in `src/instrumentation-node.ts` (runtime nodejs). In produzione un valore
-malformato fa **throware al boot** e il container non parte — invece di
-produrre 503 al primo route che costruisce URL, come succedeva con
-SCONTRINOZERO-F (5 eventi su utente FR/Stripe checkout) e SCONTRINOZERO-D
-(action_link hostname mismatch). In dev/test la stessa validation logga
-`warn` ma non blocca il loop.
-
-Il check copre tre classi di failure: malformed URL/hostname,
-present-but-empty (sezione sopra: `?? default` non scatta su `""`), e `http`
-invece di `https` in prod. Le guardie lazy esistenti (`getTrustedAppUrl()`,
-`parseTrustedHostnameEnv()`) restano in piedi come secondo strato — defense
-in depth, non vanno toccate.
+`?? default` non scatta su `""`, e Next inlinea ogni `NEXT_PUBLIC_*` letta in
+forma statica anche nel bundle server: un `ARG` vuoto nel `Dockerfile` arriva
+in produzione e l'ENV di runtime non lo corregge. Gli `ARG` d'identità hanno
+un default prod reale; chi legge un env d'identità usa un helper empty-safe
+(`pickHostnameEnv`, `parseTrustedHostnameEnv`), mai `??`. `assertIdentityEnv()`
+ferma il boot su un valore malformato, e `tests/unit/next-config-imports.test.ts`
+blocca un `@/` raggiungibile da `next.config.ts`.
 
 ## Smoke post-deploy: tre health probe (regola 25 — fonte canonica)
 
@@ -155,28 +103,6 @@ degrada a `console.warn`. In v1.9.0 (`@sentry/nextjs` 11) due righe
 `[Sentry] ...` dopo `Ready` nascondevano un filtro span morto e un loader
 mancante nella standalone. `docker compose logs <servizio> | grep -i warn` fa
 parte dello smoke.
-
-## Standalone: i file caricati per path non vengono tracciati
-
-Il file tracing di Next segue `require`/`import` statici. Un file che una
-libreria carica **per path a runtime** (loader passato a `Module.register()`,
-font letti con `fs`, worker) arriva nella standalone solo in parte, o non
-arriva. Sintomo tipico: funziona con `next dev` e nel container dev, fallisce
-solo nell'immagine Docker. Caso reale: il loader ESM di
-`@sentry/server-runtime-injection` (span postgres via diagnostics channel)
-veniva copiato senza i suoi import `./vendored/...`. Il fix è
-`outputFileTracingIncludes` in `next.config.ts`, e il gate è uno script
-incatenato a `npm run build` che carica l'artefatto dalla standalone
-(`scripts/check-sentry-runtime-injection.mjs`). Asserire sul sorgente non
-basta: il problema esiste solo nell'output del build. Per riprodurlo in locale:
-`next build`, poi `node .next/standalone/server.js` con un `SENTRY_DSN`
-finto.
-Il loader ha anche import bare (`@sentry/core`, `@sentry/server-utils`, a
-cascata `@sentry/conventions`, che espone `dist/` e non `build/esm`): un
-bump di `@sentry/nextjs` può aggiungerne di nuovi (11.9.0 ha rotto la
-build con `@sentry/core`). Se il gate fallisce con `ERR_MODULE_NOT_FOUND`,
-aggiungi il pacchetto mancante a `outputFileTracingIncludes` e rilancia
-`npm run build` finché passa.
 
 ## L'edge Cloudflare può scavalcare la config dell'app
 
