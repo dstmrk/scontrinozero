@@ -27,8 +27,17 @@ const SERVER_ONLY = [
   },
 ];
 
-const USE_CLIENT =
-  /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use client["']/;
+/** La direttiva conta solo come prima istruzione, dopo eventuali commenti. */
+function isClientModule(code: string): boolean {
+  let rest = code.trimStart();
+  while (rest.startsWith("//") || rest.startsWith("/*")) {
+    const block = rest.startsWith("/*");
+    const end = rest.indexOf(block ? "*/" : "\n");
+    if (end === -1) return false;
+    rest = rest.slice(end + (block ? 2 : 1)).trimStart();
+  }
+  return /^["']use client["']/.test(rest);
+}
 const VALUE_IMPORT = /^import\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gm;
 
 function sourceFiles(dir: string): string[] {
@@ -43,7 +52,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 function violations(code: string): string[] {
-  if (!USE_CLIENT.test(code)) return [];
+  if (!isClientModule(code)) return [];
   return [...code.matchAll(VALUE_IMPORT)].flatMap(([, specifier]) =>
     SERVER_ONLY.filter(({ module }) => module.test(specifier)).map(
       ({ why }) => `${specifier} (${why})`,
@@ -61,6 +70,15 @@ describe("confine client/server", () => {
         '"use client";\nimport { appHref } from "@/lib/marketing-to-app-href";\n',
       ),
     ).toHaveLength(1);
+  });
+
+  it("riconosce la direttiva dopo commenti di riga e di blocco", () => {
+    const code =
+      '// a\n/* b\n c */\n"use client";\nimport { getDb } from "@/db";\n';
+    expect(violations(code)).toHaveLength(1);
+    expect(
+      violations('/* "use client" */\nimport { getDb } from "@/db";\n'),
+    ).toEqual([]);
   });
 
   it("ammette import type e i file server", () => {
