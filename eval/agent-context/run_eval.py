@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the whole ablation unattended: subjects, then audit, probes, judge.
 
-Usage: queue.py [--workers 3] [--only-post]
+Usage: run_eval.py [--workers 3] [--only-post]
 
 Subjects run in a seeded random interleaving of conditions, at most
 `workers` at a time. Post-processing is sequential so `npm run verify`
