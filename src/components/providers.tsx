@@ -20,6 +20,7 @@ export function Providers({
 }) {
   const [queryClient] = useState(
     () =>
+      // eslint-disable-next-line no-restricted-syntax -- è questo l'unico QueryClient
       new QueryClient({
         defaultOptions: {
           queries: {

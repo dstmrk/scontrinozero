@@ -1,0 +1,27 @@
+name: PR title
+
+# Il repo mergia in squash: il titolo della PR diventa il soggetto del commit
+# su main. Workflow separato da CI perché deve ripartire anche quando cambia
+# solo il titolo (`edited`), senza rilanciare l'intera pipeline.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check conventional-commit title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-pr-title.mjs

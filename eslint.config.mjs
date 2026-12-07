@@ -4,6 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 import prettierConfig from "eslint-config-prettier";
 import vitest from "@vitest/eslint-plugin";
 import sonarjs from "eslint-plugin-sonarjs";
+import testingLibrary from "eslint-plugin-testing-library";
 
 // Le regole SonarJS che giravano su SonarCloud, ora in locale (SonarCloud
 // non c'è più). Il perimetro ricalca quello che aveva lo scan, solo `src/`:
@@ -28,6 +29,46 @@ const sonarTestRules = Object.fromEntries(
   ),
 );
 const TEST_FILES = ["**/*.test.{ts,tsx}", "tests/**/*.{ts,tsx}"];
+
+// Regole di progetto che vivevano come prosa nelle skill. Ognuna aveva zero
+// violazioni quando è stata accesa: il messaggio è la documentazione.
+const STORAGE_MESSAGE =
+  "Usa safeLocalStorage/safeSessionStorage da @/lib/safe-storage: in webview e navigazione privata anche leggere la property lancia SecurityError.";
+const PROD_SYNTAX = [
+  {
+    selector: "Literal[value=/^x-real-ip$/i]",
+    message:
+      "Solo CF-Connecting-IP è fidato: leggi l'IP con getClientIp() (src/lib/get-client-ip.ts).",
+  },
+  {
+    selector:
+      "ImportSpecifier[imported.name='forwardRef'], MemberExpression[object.name='React'][property.name='forwardRef']",
+    message: "React 19: ref è una prop normale, niente forwardRef.",
+  },
+  {
+    selector: "NewExpression[callee.name='QueryClient']",
+    message:
+      "Un solo QueryClient, quello di src/components/providers.tsx: un secondo perde la cache condivisa.",
+  },
+];
+const ROUTE_SYNTAX = [
+  ...PROD_SYNTAX,
+  {
+    selector:
+      "CallExpression[arguments.length=0][callee.property.name='json'][callee.object.name=/^req(uest)?$/]",
+    message:
+      "Body senza tetto: usa readJsonWithLimit(req, maxBytes) da @/lib/request-utils e rispondi 413 prima di JSON.parse.",
+  },
+];
+const PROD_IMPORTS = {
+  patterns: [
+    {
+      group: ["drizzle-orm/*/migrator"],
+      message:
+        "Le migrazioni hanno un solo owner, scripts/migrate.ts: il migrator nativo traccia in un'altra tabella e su un DB esistente crasha al boot.",
+    },
+  ],
+};
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -56,7 +97,32 @@ const eslintConfig = defineConfig([
     files: ["src/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
     plugins: { sonarjs },
-    rules: sonarProdRules,
+    rules: {
+      ...sonarProdRules,
+      "no-restricted-imports": ["error", PROD_IMPORTS],
+      "no-restricted-syntax": ["error", ...PROD_SYNTAX],
+    },
+  },
+  {
+    files: ["src/app/**/route.ts"],
+    ignores: TEST_FILES,
+    rules: { "no-restricted-syntax": ["error", ...ROUTE_SYNTAX] },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...TEST_FILES, "src/lib/safe-storage.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { name: "localStorage", message: STORAGE_MESSAGE },
+        { name: "sessionStorage", message: STORAGE_MESSAGE },
+      ],
+      "no-restricted-properties": [
+        "error",
+        { property: "localStorage", message: STORAGE_MESSAGE },
+        { property: "sessionStorage", message: STORAGE_MESSAGE },
+      ],
+    },
   },
   {
     // Un `it()` senza `expect()` passa `npm run test`: Vitest lo conta come
@@ -66,8 +132,24 @@ const eslintConfig = defineConfig([
     // constructor` e il messaggio di hoisting di Vitest. Misurato, non
     // dedotto (PR #904).
     files: TEST_FILES,
-    plugins: { vitest, sonarjs },
-    rules: { "vitest/expect-expect": "error", ...sonarTestRules },
+    plugins: { vitest, sonarjs, "testing-library": testingLibrary },
+    rules: {
+      "vitest/expect-expect": "error",
+      ...sonarTestRules,
+      "testing-library/no-unnecessary-act": ["error", { isStrict: true }],
+      // `testing-library/no-wait-for-side-effects` crasha con ESLint 10
+      // ("Fix objects must not be overlapped") proprio sul caso che deve
+      // segnalare: lo sostituisce questo selettore.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.name='waitFor'] CallExpression[callee.object.name=/^(fireEvent|userEvent|user)$/]",
+          message:
+            "Dentro waitFor solo asserzioni: la callback si ripete a ogni retry e l'evento parte più volte. Aspetta lo stato, poi agisci fuori.",
+        },
+      ],
+    },
   },
   prettierConfig,
   globalIgnores([
