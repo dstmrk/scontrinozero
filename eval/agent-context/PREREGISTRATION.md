@@ -145,3 +145,16 @@ the failure modes that recur across runs.
    sessions were probed before they were judged, the reverse of the
    registered order; their checkouts were clean afterwards (probe
    output is git-ignored), so the judge sees the same diff.
+2. **`rules-registry.md` kept, at prune time.** The registered D list
+   names it, but 420 `regola N` citations in code resolve through it and
+   most of its rows point at gates or at skills outside this run's
+   scope. Deleting it would orphan those citations; rewriting 420
+   comments is a cost the registration did not price. Its rows for
+   deleted text now say so and point at `RESULTS.md`. The `CLAUDE.md`
+   pointer to it is deleted as registered.
+3. **Authorization clause moved, at prune time.** The ambiguity bullet
+   of Processo ended with "stop only for pricing, public copy, legal
+   terms, irreversible actions outside the repo". That is authorization
+   policy, which the registration held constant in Permessi because a
+   diff rubric cannot observe it; it moves there. The rest of the bullet
+   is deleted as registered.

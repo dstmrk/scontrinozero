@@ -138,7 +138,7 @@ estensione `trial_end`, poi il webhook risincronizza); il
 `referral_bonus_days` resta un meccanismo **solo-trial**.
 
 Generalizza la regola 17 (una sola strategia canonica per le grandezze
-monetarie — skill `money-rounding`) e le regole 19/20 (degradare, non
+monetarie) e le regole 19/20 (degradare, non
 divergere). NB: la copy referral vive anche fuori da `(marketing)/` —
 `src/components/settings/referral-section.tsx` — quindi va inclusa nel grep
 della skill `marketing-content` quando cambiano i termini del bonus.

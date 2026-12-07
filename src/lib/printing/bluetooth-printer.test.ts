@@ -18,7 +18,7 @@ interface MockPrinterInstance {
  * senza mock la risoluzione del modulo fallisce prima ancora del test.
  *
  * La classe è dichiarata con `class` e le variabili del factory hanno prefisso
- * `mock` per l'hoisting di `vi.mock` (skill testing-patterns).
+ * `mock` per l'hoisting di `vi.mock`.
  */
 const mockTransport = {
   connectSucceeds: true,

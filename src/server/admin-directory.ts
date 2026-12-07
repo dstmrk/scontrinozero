@@ -293,7 +293,7 @@ export async function getAdminTopMerchants(
         (
           -- business_id come ultima chiave di ordinamento: senza, due esercenti
           -- a pari scontrini e pari incasso si scambiano di posto fra un
-          -- refresh e l'altro (skill money-rounding, ordini deterministici).
+          -- refresh e l'altro (ordini deterministici).
           SELECT coalesce(json_agg(row_to_json(t) ORDER BY t.receipts DESC, t.revenue_cents DESC, t.business_id), '[]'::json)
           FROM (
             SELECT * FROM merchants
@@ -339,8 +339,7 @@ export async function getAdminTopMerchants(
  * storico di tutti gli esercenti e filtrava i trial alla fine.
  *
  * Stessa forma di riga e stesso ordinamento di `getAdminTopMerchants`
- * (`business_id` come ultima chiave, ordini deterministici: skill
- * `money-rounding`). Conteggi e righe in una lettura sola, come per gli
+ * (`business_id` come ultima chiave, per un ordine deterministico). Conteggi e righe in una lettura sola, come per gli
  * onboarding fermi: due fotografie di istanti diversi non tornerebbero.
  *
  * Degrada a `{ error }` su qualunque fallimento DB (regola 19).

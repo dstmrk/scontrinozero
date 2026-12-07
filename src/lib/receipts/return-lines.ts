@@ -3,8 +3,7 @@
  *
  * Le righe di un reso sono quelle della vendita con la quantità resa e la sua
  * quota di sconto di riga: così PDF, storico e analytics le leggono con
- * l'aritmetica canonica in centesimi (`calcInputLinesTotalCents`, skill
- * `money-rounding`) senza un ramo nuovo.
+ * l'aritmetica canonica in centesimi (`calcInputLinesTotalCents`) senza un ramo nuovo.
  *
  * La quota di sconto è **telescopica**: si calcola lo sconto spettante ai pezzi
  * resi fino a questo reso compreso, e si sottrae quello spettante ai pezzi resi

@@ -4,8 +4,8 @@ import type { RouteMatchCallbackOptions, RuntimeCaching } from "serwist";
 // Le classi mockate vivono in `vi.hoisted` (non nel factory) perché il factory
 // viene ri-valutato a ogni istanziazione del modulo: una classe definita lì
 // dentro avrebbe identità diversa da quella vista dal test e ogni `instanceof`
-// fallirebbe. Mai arrow function per un mock di classe (skill
-// `testing-patterns`): `new X()` su una arrow lancia "is not a constructor".
+// fallirebbe. Mai arrow function per un mock di classe:
+// `new X()` su una arrow lancia "is not a constructor".
 const {
   MockNetworkOnly,
   mockDefaultCacheEntry,
