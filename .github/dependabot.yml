@@ -29,6 +29,20 @@ updates:
       capacitor:
         patterns:
           - "@capacitor/*"
+    # Il major di Capacitor si migra a mano, insieme ai plugin nativi: la
+    # 9.x dei plugin dichiara peer @capacitor/core ^9 e girerebbe su un
+    # runtime 8 senza che la CI (solo JS, niente build iOS/Android) se ne
+    # accorga.
+    ignore:
+      - dependency-name: "@capacitor/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@capacitor-community/*"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@capgo/*"
+        update-types:
+          - version-update:semver-major
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
