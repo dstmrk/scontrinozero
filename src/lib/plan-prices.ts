@@ -13,7 +13,7 @@ import { formatCurrency } from "@/lib/utils";
 /** I piani con un prezzo di listino. */
 export type ListedPlan = "starter" | "pro" | "team";
 
-/** In centesimi, come ogni importo del repo (skill `money-rounding`). */
+/** In centesimi, come ogni importo del repo. */
 export const PLAN_PRICE_CENTS: Readonly<
   Record<ListedPlan, Readonly<{ monthly: number; yearly: number }>>
 > = {

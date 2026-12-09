@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { checkMigrations } from "../../../scripts/check-migrations.mjs";
+import {
+  checkMigrations,
+  checkSqlFile,
+} from "../../../scripts/check-migrations.mjs";
 
 const { mockReaddir, mockReadFile } = vi.hoisted(() => ({
   mockReaddir: vi.fn(),
@@ -226,5 +229,70 @@ CREATE INDEX IF NOT EXISTS idx_c ON t (c);`,
     expect(result.errors).toEqual([
       expect.stringContaining("idx 2 at position 1"),
     ]);
+  });
+});
+
+describe("checkSqlFile — dev e sandbox condividono il DB", () => {
+  const NEW = "0049_new.sql";
+
+  it("boccia una colonna nuova NOT NULL senza DEFAULT, anche con virgole nel tipo", () => {
+    const sql = `ALTER TABLE t
+  ADD COLUMN IF NOT EXISTS a numeric(10, 2) NOT NULL,
+  ADD COLUMN IF NOT EXISTS "b" text;`;
+
+    expect(checkSqlFile(NEW, sql)).toEqual([
+      expect.stringMatching(
+        /0049_new\.sql: column a .*NOT NULL.*later migration/,
+      ),
+    ]);
+  });
+
+  it("boccia il SET NOT NULL nella stessa migrazione che aggiunge la colonna", () => {
+    const sql = `DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_name = 't' AND column_name = 'c') THEN
+    ALTER TABLE t ADD COLUMN c bigint;
+    UPDATE t SET c = 1;
+    ALTER TABLE t ALTER COLUMN "c" SET NOT NULL;
+  END IF;
+END $$;`;
+
+    expect(checkSqlFile(NEW, sql)).toEqual([
+      expect.stringMatching(/0049_new\.sql: column c .*NOT NULL/),
+    ]);
+  });
+
+  it("accetta NOT NULL con DEFAULT e il SET NOT NULL su una colonna di una migrazione precedente", () => {
+    const sql = `ALTER TABLE t ADD COLUMN IF NOT EXISTS n integer NOT NULL DEFAULT 0;
+ALTER TABLE t ALTER COLUMN old_col SET NOT NULL;`;
+
+    expect(checkSqlFile(NEW, sql)).toEqual([]);
+  });
+
+  it("vuole un commento -- contract: per DROP COLUMN, DROP TABLE e RENAME", () => {
+    const sql = `ALTER TABLE t DROP COLUMN IF EXISTS a;
+DROP TABLE IF EXISTS u;
+ALTER TABLE t RENAME COLUMN b TO c;
+ALTER TABLE t RENAME CONSTRAINT k1 TO k2;`;
+
+    expect(checkSqlFile(NEW, sql)).toEqual([
+      expect.stringMatching(/0049_new\.sql: DROP COLUMN .*-- contract:/),
+      expect.stringMatching(/0049_new\.sql: DROP TABLE .*-- contract:/),
+      expect.stringMatching(/0049_new\.sql: RENAME COLUMN .*-- contract:/),
+    ]);
+    expect(
+      checkSqlFile(
+        NEW,
+        `-- contract: a non è più letta né scritta dalla v1.40\n${sql}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("non tocca le migrazioni scritte prima della regola", () => {
+    const sql = `ALTER TABLE t ADD COLUMN IF NOT EXISTS c text;
+ALTER TABLE t ALTER COLUMN c SET NOT NULL;
+ALTER TABLE t DROP COLUMN d;`;
+
+    expect(checkSqlFile("0031_old.sql", sql)).toEqual([]);
   });
 });

@@ -8,7 +8,13 @@
  * - from FIRST_RERUNNABLE on, a file can be applied twice: CREATE TABLE,
  *   CREATE INDEX and ADD COLUMN carry IF NOT EXISTS, unless the ADD COLUMN
  *   sits in a DO block guarded on information_schema.columns (the pattern
- *   that binds a backfill to the creation of its column).
+ *   that binds a backfill to the creation of its column);
+ * - from FIRST_SHARED_DB on, a migration keeps the previous code working:
+ *   dev and sandbox share one database, so whichever deploys first applies
+ *   it while the other still runs the old code. A new column is not made
+ *   NOT NULL in the file that adds it unless it has a DEFAULT; DROP COLUMN,
+ *   DROP TABLE and RENAME need a `-- contract:` comment saying why the
+ *   previous release no longer uses what goes away.
  *
  * Run: node scripts/check-migrations.mjs
  */
@@ -19,6 +25,15 @@ import { join } from "path";
 /** First migration written to be re-runnable; the older ones predate it. */
 export const FIRST_RERUNNABLE = 14;
 
+/** First migration written for the database dev and sandbox share. */
+export const FIRST_SHARED_DB = 49;
+
+const CONTRACT_RULES = [
+  { re: /\bDROP\s+COLUMN\b/gi, label: "DROP COLUMN" },
+  { re: /\bDROP\s+TABLE\b/gi, label: "DROP TABLE" },
+  { re: /\bRENAME\s+(?!CONSTRAINT\b)(?:COLUMN\b)?/gi, label: "RENAME" },
+];
+
 const RERUN_RULES = [
   { re: /\bCREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/gi, label: "CREATE TABLE" },
   {
@@ -27,6 +42,63 @@ const RERUN_RULES = [
   },
   { re: /\bADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)/gi, label: "ADD COLUMN" },
 ];
+
+/**
+ * Text of an ADD COLUMN clause after the column name, up to the next comma
+ * outside parentheses or the end of the statement.
+ * @param {string} code
+ * @param {number} from
+ */
+function clauseAt(code, from) {
+  let depth = 0;
+  let end = from;
+  for (; end < code.length; end++) {
+    const ch = code[end];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (depth === 0 && (ch === "," || ch === ";")) break;
+  }
+  return code.slice(from, end);
+}
+
+/**
+ * @param {string} name
+ * @param {string} code  SQL without comments
+ * @param {string} sql   SQL as written, for the `-- contract:` marker
+ * @returns {string[]}
+ */
+function sharedDbErrors(name, code, sql) {
+  const errors = [];
+  const why =
+    "dev and sandbox share one database, and the one still on the previous code inserts rows without it";
+  const added = code.matchAll(
+    /\bADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?/gi,
+  );
+  for (const match of added) {
+    const column = match[1];
+    const clause = clauseAt(code, match.index + match[0].length);
+    const setNotNull = new RegExp(
+      String.raw`\bALTER\s+COLUMN\s+"?${column}"?\s+SET\s+NOT\s+NULL\b`,
+      "i",
+    );
+    const notNull = /\bNOT\s+NULL\b/i.test(clause) || setNotNull.test(code);
+    if (notNull && !/\b(?:DEFAULT|GENERATED)\b/i.test(clause)) {
+      errors.push(
+        `${name}: column ${column} becomes NOT NULL in the migration that adds it — ${why}. Add it nullable (or with a DEFAULT), backfill, and SET NOT NULL in a later migration once both run the new code`,
+      );
+    }
+  }
+  if (/--\s*contract:\s*\S/i.test(sql)) return errors;
+  for (const { re, label } of CONTRACT_RULES) {
+    for (const match of code.matchAll(re)) {
+      const shown = label === "RENAME" ? match[0].trim().toUpperCase() : label;
+      errors.push(
+        `${name}: ${shown} breaks the previous code, which dev or sandbox may still run on this database — say why it is unused in a "-- contract:" comment`,
+      );
+    }
+  }
+  return errors;
+}
 
 /**
  * @param {string} name  file name, e.g. 0049_x.sql
@@ -42,6 +114,8 @@ export function checkSqlFile(name, sql) {
     );
   }
   const number = Number.parseInt(name, 10);
+  if (number >= FIRST_SHARED_DB)
+    errors.push(...sharedDbErrors(name, code, sql));
   if (!(number >= FIRST_RERUNNABLE)) return errors;
   const guardedAddColumn = /information_schema\.columns/i.test(code);
   for (const { re, label } of RERUN_RULES) {

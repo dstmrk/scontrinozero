@@ -2920,7 +2920,7 @@ describe("onboarding-actions", () => {
         const { verifyAdeCredentials } = await import("./onboarding-actions");
         await verifyAdeCredentials(FAKE_BUSINESS.id);
 
-        // Stessa trappola della skill db-migrations: dentro un template `sql`
+        // Trappola nota: dentro un template `sql`
         // Drizzle non ha il column-type context e una JS Date crasha in
         // `Buffer.byteLength`. Il timestamp lo mette Postgres con `now()`.
         const compiled = await compiledOutcomeWrite();

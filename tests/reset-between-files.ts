@@ -4,8 +4,7 @@ import { afterAll, vi } from "vitest";
  * La suite gira con `isolate: false` (vitest.config.ts): i file di un worker
  * condividono registry dei moduli, `process.env` e globali. Questo è lo stato
  * che un file può lasciare al successivo, e qui si azzera alla fine di ogni
- * file. Lo stato dentro un file resta responsabilità dei suoi beforeEach
- * (skill `testing-patterns`).
+ * file. Lo stato dentro un file resta responsabilità dei suoi beforeEach.
  *
  * - restoreAllMocks: spy su oggetti condivisi (console, Date, global.fetch…)
  * - unstubAllEnvs / unstubAllGlobals: vi.stubEnv / vi.stubGlobal

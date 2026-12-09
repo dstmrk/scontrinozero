@@ -495,14 +495,14 @@ describe("checkArchitectureDocs", () => {
 describe("extractSkillReferences", () => {
   it("extracts names cited with the `skill <name>` form, singular and plural", () => {
     const md = [
-      "Vedi la skill `ade-integration` e le skills `db-migrations`.",
+      "Vedi la skill `ade-integration` e le skills `stripe-webhooks`.",
       "Procedura → skill `deploy-release` (smoke).",
     ].join("\n");
 
     expect(extractSkillReferences(md)).toEqual([
       "ade-integration",
-      "db-migrations",
       "deploy-release",
+      "stripe-webhooks",
     ]);
   });
 

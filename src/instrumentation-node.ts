@@ -329,7 +329,7 @@ export async function registerNode() {
   // canonico è il runner handwritten `scripts/migrate.ts` (compilato in
   // `migrate.js`), eseguito come processo separato dal CMD del Dockerfile
   // PRIMA di `server.js` (traccia in `__applied_migrations` con checksum +
-  // bootstrap su DB pre-esistente, regola 11 + skill db-migrations).
+  // bootstrap su DB pre-esistente, regola 11).
   // ⚠️ NON aggiungere qui il migrator NATIVO di drizzle: tracciava in una
   // tabella DIVERSA (`drizzle.__drizzle_migrations`), senza bootstrap, e su un
   // DB già inizializzato ritentava da `0000_initial.sql` crashando con

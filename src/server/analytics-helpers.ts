@@ -378,7 +378,7 @@ export function computeTimeseries(
  * all'incassato, che con uno sconto a pagare è minore del corrispettivo
  * (`HAR.md` voce #3b): attribuire gli importi così come sono scollegherebbe il
  * grafico dal KPI ricavo che gli sta sopra, e la riconciliazione fra le due
- * viste — l'invariante della skill `money-rounding` — salterebbe su ogni
+ * viste salterebbe su ogni
  * scontrino abbuonato. La proporzione invece regge in entrambi i casi.
  *
  * Il resto della divisione **si assegna, non si butta**: due arrotondamenti
