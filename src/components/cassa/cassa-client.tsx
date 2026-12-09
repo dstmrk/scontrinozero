@@ -144,6 +144,9 @@ export function CassaClient({
   // carrello, e si azzera con lo scontrino.
   const [splitCashCents, setSplitCashCents] = useState<number | null>(null);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  // Conferma del cambio password, al posto dell'errore di password scaduta
+  // che il reset della mutation toglie; sparisce al tentativo successivo.
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
   // Cambio password e verifica delle credenziali sono del titolare (issue
   // #1099): al collaboratore il server dice già di avvisarlo.
   const isCollaborator = useIsCollaborator();
@@ -347,6 +350,7 @@ export function CassaClient({
   };
 
   const handleSubmit = () => {
+    setPasswordUpdated(false);
     const payments = buildPayments();
     const payload = {
       businessId,
@@ -578,6 +582,13 @@ export function CassaClient({
             onDismiss={() => mutation.reset()}
           />
         )}
+        {passwordUpdated && (
+          <output className="block rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-200">
+            {
+              "Password Fisconline aggiornata. Premi di nuovo «Emetti scontrino»."
+            }
+          </output>
+        )}
         {mutationError && (
           <div
             role="alert"
@@ -629,7 +640,11 @@ export function CassaClient({
           businessId={businessId}
           open={changePasswordOpen}
           onClose={() => setChangePasswordOpen(false)}
-          onSuccess={() => setChangePasswordOpen(false)}
+          onSuccess={() => {
+            setChangePasswordOpen(false);
+            mutation.reset();
+            setPasswordUpdated(true);
+          }}
         />
         <ReceiptSummary
           lines={lines}

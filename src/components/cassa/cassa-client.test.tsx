@@ -32,6 +32,23 @@ vi.mock("@/server/onboarding-actions", () => ({
   verifyAdeCredentials: vi.fn(),
 }));
 
+// Il dialog vero usa `useMutation`, mockato sopra: non arriverebbe mai a
+// `onSuccess`. Questo lo espone come bottone.
+vi.mock("@/components/ade/change-ade-password-dialog", () => ({
+  ChangeAdePasswordDialog: ({
+    open,
+    onSuccess,
+  }: {
+    open: boolean;
+    onSuccess?: () => void;
+  }) =>
+    open ? (
+      <button type="button" onClick={onSuccess}>
+        Simula password aggiornata
+      </button>
+    ) : null,
+}));
+
 import { CassaClient } from "./cassa-client";
 import { MemberRoleProvider } from "@/components/dashboard/member-role";
 import { formatCurrency } from "@/lib/utils";
@@ -240,6 +257,28 @@ describe("CassaClient — comandi del titolare sugli errori AdE", () => {
       expect(button !== null).toBe(visible);
     },
   );
+
+  it("password aggiornata: azzera l'errore e chiede di riemettere", () => {
+    mutationData = {
+      error: "La password Fisconline è scaduta.",
+      code: "ADE_PASSWORD_EXPIRED",
+      passwordExpired: true,
+    };
+    renderSummary("owner");
+    mockReset.mockClear();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cambia password Fisconline" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Simula password aggiornata" }),
+    );
+
+    expect(mockReset).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(/Password Fisconline aggiornata/),
+    ).toBeInTheDocument();
+  });
 
   it.each([
     ["owner", true],
