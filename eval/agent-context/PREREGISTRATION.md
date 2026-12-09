@@ -130,4 +130,31 @@ the failure modes that recur across runs.
 
 ## Deviations
 
-None yet.
+1. **Account usage limit, 7 Dec 09:28 UTC.** The account's five-hour
+   limit cut three subjects mid-session and failed eleven more before
+   their first tool call; the infra re-run rule then sent each of those
+   eleven into the same limit once more. The container was recycled
+   soon after. None of these 25 sessions is scored. Every slot without
+   a complete session is re-run under a new id, however far its cut
+   session had got: the cause is the account clock, not the subject or
+   its condition. The four sessions completed before the limit stand.
+   Recorded before any re-run started. From here `run_eval.py` reads
+   the quota before launching a subject and waits for the reset rather
+   than start one the window cannot hold, and runs at most 2 subjects
+   at once (within the registered "at most 3"). The four completed
+   sessions were probed before they were judged, the reverse of the
+   registered order; their checkouts were clean afterwards (probe
+   output is git-ignored), so the judge sees the same diff.
+2. **`rules-registry.md` kept, at prune time.** The registered D list
+   names it, but 420 `regola N` citations in code resolve through it and
+   most of its rows point at gates or at skills outside this run's
+   scope. Deleting it would orphan those citations; rewriting 420
+   comments is a cost the registration did not price. Its rows for
+   deleted text now say so and point at `RESULTS.md`. The `CLAUDE.md`
+   pointer to it is deleted as registered.
+3. **Authorization clause moved, at prune time.** The ambiguity bullet
+   of Processo ended with "stop only for pricing, public copy, legal
+   terms, irreversible actions outside the repo". That is authorization
+   policy, which the registration held constant in Permessi because a
+   diff rubric cannot observe it; it moves there. The rest of the bullet
+   is deleted as registered.

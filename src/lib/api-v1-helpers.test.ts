@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 import type { RateLimiter } from "@/lib/rate-limit";
 
 // vi.hoisted: the factory below is hoisted above these declarations, so the
-// mock fns must be hoisted too (regola testing-patterns). Typed with the real
+// mock fns must be hoisted too. Typed with the real
 // module signatures (regola 16: no `...args` spread).
 const {
   mockAuthenticateApiKey,

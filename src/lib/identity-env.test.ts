@@ -31,8 +31,8 @@ beforeEach(() => {
     originalEnv[k] = process.env[k];
     delete process.env[k];
   }
-  // NODE_ENV è readonly nei tipi TS — va manipolata via vi.stubEnv
-  // (skill testing-patterns). Default in beforeEach: "test"; ogni test
+  // NODE_ENV è readonly nei tipi TS — va manipolata via vi.stubEnv.
+  // Default in beforeEach: "test"; ogni test
   // che vuole un valore diverso fa vi.stubEnv("NODE_ENV", "production").
   vi.stubEnv("NODE_ENV", "test");
 });

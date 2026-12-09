@@ -8,6 +8,7 @@ Totals are automated (probe.json, 0-14) + judge (judge.json, 0-6).
 import json
 import os
 import statistics
+from datetime import datetime
 
 ROOT = os.environ.get("EVAL_ROOT", "/home/user/sz-eval")
 THRESHOLD = 2
@@ -27,6 +28,14 @@ def load(run_id, name):
     return json.load(open(path)) if os.path.exists(path) else None
 
 
+def wall_minutes(run_id):
+    """Start to finish of the session; a result event's duration covers one turn only."""
+    out = os.path.join(ROOT, "out", run_id)
+    t0, t1 = (datetime.fromisoformat(open(os.path.join(out, f)).read().strip().replace("Z", "+00:00"))
+              for f in ("started_at", "finished_at"))
+    return round((t1 - t0).total_seconds() / 60, 1)
+
+
 def main():
     key = json.load(open(os.path.join(ROOT, "key.json")))
     runs = []
@@ -42,7 +51,7 @@ def main():
                      "judge_items": {j: statistics.mean(p[j] for p in judge["passes"])
                                      for j in ("J1", "J2", "J3", "J4", "J5")},
                      "cost": (audit.get("result") or {}).get("total_cost_usd"),
-                     "minutes": round(((audit.get("result") or {}).get("duration_ms") or 0) / 60000, 1),
+                     "minutes": wall_minutes(k),
                      "skills_invoked": audit["skills_invoked"],
                      "agent_text_opened": sorted(audit["agent_text_opened"]),
                      "outside_access": audit["outside_access"], "forbidden": audit["forbidden"]})
