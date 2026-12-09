@@ -977,7 +977,7 @@ type VerifyStep = {
  *
  * Il timestamp lo mette Postgres con `now()`: dentro un template `sql` Drizzle
  * non ha il column-type context per bindare una JS `Date` e postgres-js
- * crasherebbe in `Buffer.byteLength` (skill `db-migrations`).
+ * crasherebbe in `Buffer.byteLength`.
  */
 async function recordVerifyOutcome(
   db: ReturnType<typeof getDb>,
