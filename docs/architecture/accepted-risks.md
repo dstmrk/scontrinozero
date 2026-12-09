@@ -61,7 +61,7 @@ Sentry `/monitoring`. Una challenge su questi path non è degrado, è rottura:
 un client server-to-server non risolve un JS challenge e non segue redirect —
 è la stessa classe di bug già pagata con i webhook Stripe rimbalzati 307
 (vedi il commento su `/api/` in `src/proxy.ts`). Il rate limiting che serve
-davvero è già applicativo, per-azione (skill `testing-patterns`).
+davvero è già applicativo, per-azione.
 **Riaprire:** se la zona passa a un piano Pro, dove Super Bot Fight Mode
 ammette skip rule per path → valutarlo escludendo `/api/*` e `/monitoring`.
 Oppure, se nei log comparisse scraping o credential stuffing reale, prima una

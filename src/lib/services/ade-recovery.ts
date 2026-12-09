@@ -156,7 +156,7 @@ export async function countStalePendingDocuments(
       and(
         eq(commercialDocuments.status, "PENDING"),
         // `lt()` e non un `sql` template: dentro un raw template Drizzle non ha
-        // il column-type context per bindare una JS Date (skill db-migrations).
+        // il column-type context per bindare una JS Date.
         lt(commercialDocuments.updatedAt, staleUpdatedBefore(now)),
       ),
     );

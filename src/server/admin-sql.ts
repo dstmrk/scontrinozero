@@ -43,8 +43,7 @@ export const ADMIN_QUERY_TIMEOUT_MS = 10_000;
  * negativo.
  *
  * ⚠️ Nessun test può confrontare questa formula con quella JS — una gira nel
- * database, l'altra nel processo. Si modificano insieme (skill
- * `money-rounding`, voce sul gemello SQL).
+ * database, l'altra nel processo. Si modificano insieme.
  */
 export const lineCentsSql = sql`greatest(
   0,
@@ -58,7 +57,7 @@ export const lineCentsSql = sql`greatest(
  * Le date sono legate come ISO string con cast esplicito: un oggetto `Date`
  * passato a un template sql`` viene serializzato dal driver in una forma che
  * Postgres non riconosce come timestamptz — è la regressione che fece
- * crollare "Verifica connessione" (skill db-migrations).
+ * crollare "Verifica connessione".
  *
  * Sta qui e non nei due moduli di lettura perché entrambi ne hanno bisogno e
  * due copie del cast sono due modi di sbagliarlo separatamente.

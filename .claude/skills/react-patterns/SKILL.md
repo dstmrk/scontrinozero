@@ -207,8 +207,7 @@ Quattro cose che si imparano solo sbagliandole:
   fastidio che lo skeleton esisteva per evitare. Titolo e descrizione vanno
   mostrati **reali** (sono noti a render time): dicono cosa sta arrivando.
 - **Le sezioni stanno in un file separato** (`sections.tsx`), non inline nella
-  pagina: è ciò che le rende testabili come funzioni. Perché e come →
-  `testing-patterns`.
+  pagina: è ciò che le rende testabili come funzioni.
 - **L'ordine dei boundary è l'ordine di esecuzione** quando a valle c'è una
   coda (vedi sotto): React invoca i figli nell'ordine dell'albero, quindi
   spostare una sezione più in alto la fa comparire prima.
