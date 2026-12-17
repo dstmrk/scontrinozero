@@ -128,6 +128,9 @@
     },
     "minimatch@^9.0.0": {
       "brace-expansion": "2.0.3"
+    },
+    "@serwist/next": {
+      "semver": "^7.8.6"
     }
   },
   "lint-staged": {
