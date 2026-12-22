@@ -17,13 +17,13 @@
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^8.4.0",
-    "@capacitor/android": "^8.6.3",
+    "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.6.3",
-    "@capacitor/ios": "^8.6.3",
+    "@capacitor/ios": "^8.7.1",
     "@capgo/capacitor-inappbrowser": "^8.27.9"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3",
+    "@capacitor/cli": "^8.7.1",
     "@types/node": "^26",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
