@@ -29,8 +29,9 @@ const nextConfig: NextConfig = {
       // `@sentry/server-utils/orchestrion/config` (e questi a cascata
       // `@sentry/conventions`): il file tracing non li vede perché il
       // loader è caricato per path.
-      "./node_modules/@sentry/core/build/esm/**",
-      "./node_modules/@sentry/server-utils/build/esm/**",
+      // Da 11.27 la condition `node` dei due pacchetti punta a `esm-flat`.
+      "./node_modules/@sentry/core/build/esm-flat/**",
+      "./node_modules/@sentry/server-utils/build/esm-flat/**",
       "./node_modules/@sentry/conventions/dist/**",
     ],
   },

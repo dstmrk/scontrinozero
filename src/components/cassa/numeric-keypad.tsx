@@ -68,7 +68,7 @@ export function NumericKeypad({
 
   useEffect(() => {
     // Su touch il focus non serve (nessuna tastiera fisica) e lascerebbe un
-    // anello di focus senza motivo; jsdom e browser vecchi non hanno matchMedia.
+    // anello di focus senza motivo; i browser vecchi non hanno matchMedia.
     if (!autoFocus || typeof window.matchMedia !== "function") return;
     if (window.matchMedia("(pointer: fine)").matches) {
       containerRef.current?.focus({ preventScroll: true });
