@@ -240,10 +240,20 @@ export default function ComeCollegareAde() {
             </p>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
               {
-                "È la causa più frequente: la password Fisconline scade ogni 90 giorni. Accedi al portale AdE con codice fiscale, vecchia password e PIN: il sistema ti chiederà di sceglierne una nuova. Poi torna su ScontrinoZero e aggiornala in "
+                "È la causa più frequente: la password Fisconline scade ogni 90 giorni. In "
               }
               <strong>Impostazioni → Credenziali AdE</strong>
-              {"."}
+              {" premi "}
+              <strong>Verifica connessione</strong>
+              {
+                ": si apre una finestra in cui inserire la vecchia password e sceglierne una nuova, che ScontrinoZero aggiorna anche sul portale AdE. "
+              }
+              <a
+                href="/help/credenziali-fisconline"
+                className="text-primary hover:underline"
+              >
+                Cosa fare se non ricordi la vecchia password
+              </a>
             </p>
           </div>
           <div>
@@ -304,7 +314,7 @@ export default function ComeCollegareAde() {
               Nella quasi totalità dei casi è la{" "}
               <strong>password scaduta</strong>
               {
-                " (il rinnovo trimestrale obbligatorio ogni 90 giorni). Aggiorna la nuova password nelle impostazioni di ScontrinoZero: codice fiscale e PIN restano invariati."
+                " (il rinnovo trimestrale obbligatorio ogni 90 giorni). Cambiala da ScontrinoZero con Verifica connessione, come spiegato sopra: codice fiscale e PIN restano invariati."
               }
             </p>
           </div>
