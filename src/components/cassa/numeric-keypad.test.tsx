@@ -581,9 +581,9 @@ describe("NumericKeypad — autoFocus", () => {
     expect(toolbar()).not.toHaveFocus();
   });
 
-  it("senza matchMedia (jsdom di default) non prende il focus e non lancia", () => {
-    // Precondizione: jsdom non implementa matchMedia.
-    expect(window.matchMedia).toBeUndefined();
+  it("senza matchMedia (browser vecchi) non prende il focus e non lancia", () => {
+    // jsdom implementa matchMedia dalla 31.3: l'assenza va simulata.
+    vi.stubGlobal("matchMedia", undefined);
 
     renderKeypad({ autoFocus: true });
 
