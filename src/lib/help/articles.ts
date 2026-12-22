@@ -129,7 +129,7 @@ export const helpArticles: Record<string, HelpArticle> = {
   "come-collegare-ade": {
     slug: "come-collegare-ade",
     datePublished: "2026-04-11",
-    dateModified: "2026-10-15",
+    dateModified: "2026-12-22",
     title: "Collegare ScontrinoZero all'Agenzia delle Entrate",
     metaTitle: "Come collegare ScontrinoZero all'Agenzia delle Entrate",
     description:
@@ -159,7 +159,7 @@ export const helpArticles: Record<string, HelpArticle> = {
   "credenziali-fisconline": {
     slug: "credenziali-fisconline",
     datePublished: "2026-04-11",
-    dateModified: "2026-10-28",
+    dateModified: "2026-12-22",
     title: "Credenziali Fisconline: dove trovarle e verificarle",
     metaTitle: "Credenziali Fisconline: dove trovarle e come verificarle",
     description:
