@@ -232,30 +232,50 @@ export default function CredenzialiPage() {
           Cosa fare se la password è scaduta
         </h2>
         <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
-          La password Fisconline scade ogni 90 giorni. Se è scaduta:
+          La password Fisconline scade ogni 90 giorni. Se ricordi quella
+          vecchia, la cambi direttamente da ScontrinoZero:
         </p>
         <ol className="text-muted-foreground mt-3 list-decimal space-y-1 pl-5 text-sm leading-relaxed">
           <li>
+            {"Vai in "}
+            <strong>Impostazioni → Credenziali AdE</strong>
+            {" e premi "}
+            <strong>Verifica connessione</strong>
             {
-              "Accedi al portale AdE con codice fiscale, vecchia password e PIN: il sistema ti chiede automaticamente di impostarne una nuova."
+              ": se la password è scaduta si apre una finestra per impostarne una nuova."
             }
           </li>
           <li>
-            Scegli una password conforme ai requisiti dell&apos;Agenzia
-            (lunghezza minima, lettere e numeri) e confermala.
+            Inserisci la vecchia password e scegline una nuova (8-15 caratteri
+            tra lettere non accentate, numeri e caratteri speciali).
           </li>
           <li>
-            {"Aggiorna la nuova password in ScontrinoZero ("}
-            <strong>Impostazioni → Credenziali AdE</strong>
-            {"): il codice fiscale e il PIN restano invariati."}
+            ScontrinoZero aggiorna la password sul portale AdE e salva la nuova
+            nel tuo account: codice fiscale e PIN restano invariati.
           </li>
         </ol>
         <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
-          {"Se non riesci ad accedere nemmeno per cambiarla, usa la procedura "}
-          <strong>Ripristina password</strong>
-          {" sul portale AdE o contatta il numero verde "}
+          {"Se non ricordi la vecchia password, usa la procedura "}
+          <a
+            href="https://telematici.agenziaentrate.gov.it/Abilitazione/RipristinaPassword/IRipristinaPassword.jsp"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline"
+          >
+            Ripristina password
+          </a>
+          {
+            " sul portale AdE, oppure accedi all'area riservata AdE con SPID, CIE o CNS e usa la funzione \"Prelievo credenziali\" in Profilo utente. Per assistenza c'è il numero verde "
+          }
           <strong>800 90 96 96</strong>
           {" (gratuito da telefono fisso, lun–ven 9–17)."}
+        </p>
+        <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
+          {"Se hai già cambiato la password sul portale AdE, aggiornala in "}
+          <strong>Impostazioni → Credenziali AdE</strong>
+          {
+            ": tocca l'icona a forma di matita (Modifica credenziali AdE) e reinserisci codice fiscale, nuova password e PIN."
+          }
         </p>
         <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
           {
