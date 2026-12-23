@@ -72,6 +72,13 @@ funzione gemella. Due vincoli: il messaggio va citato intero (mai un
 prefisso come `Invariant:`, che ingoierebbe bug veri), e lo scope resta la
 transaction `/_not-found`.
 
+**Sonda Server Action sulla home** (SCONTRINOZERO-1D): `Invalid Server
+Actions request.` su `POST /`, con un `Origin` che non è il nostro host. La
+home non ha Server Action, quindi `isHomeServerActionProbeError` la scarta
+solo lì. Su ogni altra route lo stesso errore indica proxy o host configurati
+male. Non si aggiunge l'origin a `serverActions.allowedOrigins`: allargherebbe
+il controllo CSRF per zittire un bot.
+
 Mai un filtro generico tipo "scarta tutto ciò che non ha stack utile":
 ogni filter va con un predicato dedicato + commento che cita l'issue.
 

@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import {
   isBenignNotFoundProbeError,
   isForeignHostEvent,
+  isHomeServerActionProbeError,
   NEXT_CLIENT_COMPONENT_LOADING_SPAN,
   SENTRY_DATA_COLLECTION,
 } from "@/lib/sentry-filters";
@@ -52,6 +53,11 @@ Sentry.init({
     // Bot e scanner che fanno POST alla route not-found (issue
     // SCONTRINOZERO-E, SCONTRINOZERO-T, SCONTRINOZERO-17)
     if (isBenignNotFoundProbeError(event, hint)) {
+      return null;
+    }
+    // Bot che simula una Server Action sulla home con Origin estraneo
+    // (issue SCONTRINOZERO-1D)
+    if (isHomeServerActionProbeError(event, hint)) {
       return null;
     }
     return event;
