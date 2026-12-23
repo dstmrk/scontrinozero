@@ -458,6 +458,33 @@ export function isBenignNotFoundProbeError(
 }
 
 /**
+ * Errore con cui Next.js respinge una Server Action quando `Origin` e host
+ * non coincidono (controllo anti-CSRF) o quando il body è malformato.
+ */
+const SERVER_ACTION_ORIGIN_MISMATCH_MESSAGE = "Invalid Server Actions request.";
+
+/**
+ * True se l'evento è una sonda bot che simula una Server Action sulla home con
+ * un `Origin` estraneo (issue SCONTRINOZERO-1D: `Origin: scontrinozero.com`,
+ * dominio che fa solo redirect al `.it`). Next la respinge prima di eseguirla.
+ *
+ * La home non ha form né Server Action, quindi nessun utente può generare quel
+ * POST. Transaction confrontata per intero: su `/login` o `/onboarding` lo
+ * stesso errore vuol dire proxy o host configurati male, cioè form che non
+ * partono, e deve arrivare. Se la home avrà una Server Action, il filtro va
+ * tolto.
+ */
+export function isHomeServerActionProbeError(
+  event: ErrorEvent,
+  hint?: EventHint,
+): boolean {
+  return (
+    event.transaction === "POST /" &&
+    extractErrorMessage(event, hint) === SERVER_ACTION_ORIGIN_MISMATCH_MESSAGE
+  );
+}
+
+/**
  * `dataCollection` comune ai due `Sentry.init` (server, browser). Da
  * @sentry/nextjs 11 `sendDefaultPii` non esiste più e i default di
  * `dataCollection` raccolgono tutto. Qui si spegne ciò che non deve uscire

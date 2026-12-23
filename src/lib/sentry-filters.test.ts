@@ -7,6 +7,7 @@ import {
   isBraveIosInjectedScriptError,
   isClientNetworkFailure,
   isForeignHostEvent,
+  isHomeServerActionProbeError,
   isInAppBrowserBridgeError,
   isInjectedEvalCspViolation,
   isReactStreamingDomError,
@@ -56,6 +57,47 @@ function makeStreamEvent(
     },
   } as ErrorEvent;
 }
+
+describe("isHomeServerActionProbeError", () => {
+  const message = "Invalid Server Actions request.";
+  const hint: EventHint = { originalException: new Error(message) };
+
+  it("scarta la sonda sulla home (SCONTRINOZERO-1D)", () => {
+    expect(isHomeServerActionProbeError(makeEvent("POST /"), hint)).toBe(true);
+  });
+
+  it("legge il messaggio dall'exception dell'evento se manca originalException", () => {
+    expect(isHomeServerActionProbeError(makeEvent("POST /", message))).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    "POST /login",
+    "POST /onboarding",
+    "POST /_not-found/page",
+    undefined,
+  ])(
+    "non scarta lo stesso errore su %s (possibile proxy o host configurato male)",
+    (transaction) => {
+      expect(isHomeServerActionProbeError(makeEvent(transaction), hint)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    "Failed to find Server Action.",
+    "Invalid Server Actions request. Altro",
+    "",
+  ])("non scarta un altro errore sulla home: %j", (other) => {
+    expect(
+      isHomeServerActionProbeError(makeEvent("POST /"), {
+        originalException: new Error(other),
+      }),
+    ).toBe(false);
+  });
+});
 
 describe("isBenignNotFoundProbeError", () => {
   // Un caso per issue: il messaggio esatto visto in Sentry.
