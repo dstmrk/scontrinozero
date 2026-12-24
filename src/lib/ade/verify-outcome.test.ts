@@ -8,6 +8,7 @@ import {
   AdeNetworkError,
   AdeNoPartitaIvaError,
   AdePasswordExpiredError,
+  AdeHandshakeError,
   AdePortalError,
   AdeReauthRequiredError,
   AdeSpidTimeoutError,
@@ -50,6 +51,7 @@ describe("classifyAdeLoginFailure", () => {
     ["rete", new AdeNetworkError(new Error("ECONNRESET"))],
     ["timeout push", new AdeSpidTimeoutError(30)],
     ["5xx del portale", new AdePortalError(503, "Service Unavailable")],
+    ["initLight 400", new AdeHandshakeError(400)],
   ])("classifica %s come transitorio", (_label, err) => {
     // Un guasto temporaneo non è una causa di abbandono: tenerlo separato
     // evita di leggere un downtime AdE come un problema di onboarding.

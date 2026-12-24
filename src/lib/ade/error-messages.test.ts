@@ -7,6 +7,7 @@ import {
   AdeNetworkError,
   AdeNoPartitaIvaError,
   AdePasswordExpiredError,
+  AdeHandshakeError,
   AdePortalError,
   AdeSessionExpiredError,
   AdeSpidTimeoutError,
@@ -102,6 +103,15 @@ describe("getUserFacingAdeErrorMessage", () => {
       FALLBACK,
     );
     expect(result.message).toBe(FALLBACK);
+  });
+
+  it("AdeHandshakeError: il portale non risponde, non 'controlla le credenziali'", () => {
+    const result = getUserFacingAdeErrorMessage(
+      new AdeHandshakeError(400),
+      "Verifica fallita. Controlla le credenziali Fisconline.",
+    );
+    expect(result.message).toContain("non risponde al momento");
+    expect(result.message).not.toContain("credenziali");
   });
 
   it("returns the portal-down message for AdeUnknownOutcomeError (200 non-JSON, unknown outcome)", () => {
@@ -260,6 +270,10 @@ describe("isTransientAdeError", () => {
     expect(
       isTransientAdeError(new AdeUnknownOutcomeError(200, "text/html")),
     ).toBe(true);
+  });
+
+  it("returns true for AdeHandshakeError (initLight 400, SCONTRINOZERO-1F)", () => {
+    expect(isTransientAdeError(new AdeHandshakeError(400))).toBe(true);
   });
 
   it("returns false for AdePortalError with 4xx status (permanent: bad input)", () => {
@@ -496,6 +510,7 @@ describe("notTransmittedReason", () => {
     ["rete", new AdeNetworkError(new Error("ECONNRESET"))],
     ["5xx", new AdePortalError(503, "down")],
     ["4xx del portale", new AdePortalError(400, "bad")],
+    ["handshake", new AdeHandshakeError(400)],
     ["esito ignoto", new AdeUnknownOutcomeError(200, "text/html")],
     ["sessione scaduta Fisconline", new AdeSessionExpiredError()],
     ["errore generico", new Error("documento non valido")],

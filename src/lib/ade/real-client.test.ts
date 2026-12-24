@@ -18,6 +18,7 @@ import {
   AdePasswordExpiredError,
   AdeUtenzaNotAvailableError,
   AdeUtenzaSelectionRequiredError,
+  AdeHandshakeError,
   AdePortalError,
   AdeSessionExpiredError,
   AdeUnknownOutcomeError,
@@ -568,6 +569,36 @@ describe("RealAdeClient", () => {
         AdePortalError,
       );
     });
+
+    it("Phase E: un 200 senza x-appl resta non transient (possibile cambio di flusso)", async () => {
+      fetchMock.mockResolvedValueOnce(mockResponse({ status: 200 })); // A
+      fetchMock.mockResolvedValueOnce(mockResponse({})); // B
+      fetchMock.mockResolvedValueOnce(mockResponse({ status: 501 })); // B2
+      fetchMock.mockResolvedValueOnce(mockResponse({})); // C
+      fetchMock.mockResolvedValueOnce(mockResponse({})); // E
+
+      const err = await client.login(mockCredentials).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AdePortalError);
+      expect(isTransientAdeError(err)).toBe(false);
+    });
+
+    it.each([400, 503])(
+      "Phase E: initLight %i senza x-appl è transient (SCONTRINOZERO-1F)",
+      async (status) => {
+        fetchMock.mockResolvedValueOnce(mockResponse({ status: 200 })); // A
+        fetchMock.mockResolvedValueOnce(mockResponse({})); // B
+        fetchMock.mockResolvedValueOnce(mockResponse({ status: 400 })); // B2
+        fetchMock.mockResolvedValueOnce(mockResponse({})); // C
+        fetchMock.mockResolvedValueOnce(mockResponse({ status })); // E
+
+        const err = await client
+          .login(mockCredentials)
+          .catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(AdeHandshakeError);
+        expect(err).toMatchObject({ statusCode: status });
+        expect(isTransientAdeError(err)).toBe(true);
+      },
+    );
 
     it("Phase F: GET wizardTemplate con x-appl header e restituisce P.IVA", async () => {
       mockLoginSequence(fetchMock);
