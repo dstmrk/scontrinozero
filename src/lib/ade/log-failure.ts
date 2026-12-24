@@ -13,7 +13,8 @@ import { isExpectedUserAdeError, isTransientAdeError } from "./error-messages";
  *   devono salire a Sentry. Storico: SCONTRINOZERO-7 ha collezionato 23
  *   eventi in 5 settimane prima di essere archiviata come noise. Regola
  *   20 di `CLAUDE.md`.
- * - **Transient** (`isTransientAdeError`: network, SPID timeout, AdE 5xx)
+ * - **Transient** (`isTransientAdeError`: network, SPID timeout, AdE 5xx,
+ *   `initLight` non-2xx)
  *   → `logger.warn` con `errorClass: "ade_transient"`, messaggio
  *   `messages.transient`. Durante un downtime AdE da 100 utenti
  *   eviterebbe ~100 issue Sentry identiche e non actionable per noi.

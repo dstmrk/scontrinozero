@@ -1277,6 +1277,20 @@ describe("emitReceiptForBusiness", () => {
     expect(result.error).not.toContain("Riprova più tardi");
   });
 
+  it("initLight 400 al login: ADE_UNAVAILABLE e la riga resta PENDING (SCONTRINOZERO-1F)", async () => {
+    const { AdeHandshakeError } = await import("@/lib/ade/errors");
+    mockLogin.mockRejectedValue(new AdeHandshakeError(400));
+
+    const { emitReceiptForBusiness } = await import("./receipt-service");
+    const result = await emitReceiptForBusiness(VALID_INPUT, UI_ORIGIN);
+
+    expect(result.code).toBe("ADE_UNAVAILABLE");
+    expect(mockSubmitSale).not.toHaveBeenCalled();
+    expect(mockUpdateSet).not.toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ERROR" }),
+    );
+  });
+
   it("M3: AdE transient (AdePortalError 5xx) logga a warn invece di error (no Sentry noise)", async () => {
     const { AdePortalError } = await import("@/lib/ade/errors");
     mockSubmitSale.mockRejectedValue(

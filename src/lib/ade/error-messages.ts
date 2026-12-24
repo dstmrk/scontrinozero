@@ -2,6 +2,7 @@ import {
   AdeAccountLockedError,
   AdeAuthError,
   AdeError,
+  AdeHandshakeError,
   AdeNetworkError,
   AdeNoPartitaIvaError,
   AdePasswordExpiredError,
@@ -150,6 +151,7 @@ export function getUserFacingAdeErrorMessage(
   }
   if (
     (err instanceof AdePortalError && err.statusCode >= 500) ||
+    err instanceof AdeHandshakeError ||
     err instanceof AdeUnknownOutcomeError
   ) {
     // Esito ignoto (200 non-JSON) → stesso messaggio dei 5xx: il portale non
@@ -191,6 +193,7 @@ export function isTransientAdeError(err: unknown): boolean {
   if (err instanceof AdeNetworkError) return true;
   if (err instanceof AdeSpidTimeoutError) return true;
   if (err instanceof AdePortalError && err.statusCode >= 500) return true;
+  if (err instanceof AdeHandshakeError) return true;
   if (err instanceof AdeUnknownOutcomeError) return true;
   return false;
 }

@@ -31,6 +31,7 @@ import {
   AdeNetworkError,
   AdeNoPartitaIvaError,
   AdePasswordExpiredError,
+  AdeHandshakeError,
   AdePortalError,
   AdeSessionExpiredError,
   AdeSpidTimeoutError,
@@ -803,6 +804,7 @@ export class RealAdeClient implements AdeClient {
         },
         "ade:initLight failed",
       );
+      if (!response.ok) throw new AdeHandshakeError(response.status);
       throw new AdePortalError(
         response.status,
         "Failed to obtain x-appl token from initLight response header",

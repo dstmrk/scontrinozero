@@ -144,6 +144,32 @@ export class AdePortalError extends AdeError {
 }
 
 /**
+ * Login accettato dallo IAM, ma `initLight` risponde non-2xx e senza il token
+ * `x-appl`: il portale non sta aprendo sessioni. SCONTRINOZERO-1F e -M
+ * (24/12/2026): 400 a body vuoto alternati a 500 di `wizardTemplate`, con
+ * credenziali valide, rientrati da soli in sei minuti.
+ *
+ * Classe dedicata perché `isTransientAdeError` la riconosca senza rendere
+ * transient ogni 4xx: sugli altri endpoint un 400 può essere un payload nostro
+ * sbagliato. Un 2xx senza `x-appl` resta `AdePortalError`: lì può essere
+ * cambiato il flusso dell'AdE, e deve aprire un'issue.
+ */
+export class AdeHandshakeError extends AdeError {
+  static override readonly code = "ADE_HANDSHAKE_FAILED";
+
+  readonly statusCode: number;
+
+  constructor(statusCode: number) {
+    super(
+      AdeHandshakeError.code,
+      `initLight returned status ${statusCode} without the x-appl token`,
+    );
+    this.name = "AdeHandshakeError";
+    this.statusCode = statusCode;
+  }
+}
+
+/**
  * L'invio del documento ha ricevuto un HTTP di successo (200) ma il body non è
  * JSON valido — pagina di manutenzione HTML servita con 200, risposta troncata,
  * proxy interposto. La POST è stata **consegnata**: il documento fiscale può
