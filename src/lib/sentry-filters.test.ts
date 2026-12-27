@@ -6,6 +6,7 @@ import {
   isBluetoothGattFailure,
   isBraveIosInjectedScriptError,
   isClientNetworkFailure,
+  isExtensionTabNotFoundError,
   isForeignHostEvent,
   isHomeServerActionProbeError,
   isInAppBrowserBridgeError,
@@ -658,6 +659,60 @@ describe("isBraveIosInjectedScriptError", () => {
   });
 });
 
+describe("isExtensionTabNotFoundError", () => {
+  const MESSAGE = "Invalid call to runtime.sendMessage(). Tab not found.";
+
+  function makeExtensionEvent(value: string, filename?: string): ErrorEvent {
+    return {
+      type: undefined,
+      transaction: "/guide/:slug",
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value,
+            ...(filename && { stacktrace: { frames: [{ filename }] } }),
+          },
+        ],
+      },
+    } as ErrorEvent;
+  }
+
+  it("filtra l'evento senza stacktrace (issue SCONTRINOZERO-1G)", () => {
+    expect(isExtensionTabNotFoundError(makeExtensionEvent(MESSAGE))).toBe(true);
+  });
+
+  it("filtra se lo stack è tutto dell'estensione", () => {
+    const event = makeExtensionEvent(
+      MESSAGE,
+      "safari-web-extension://abc/content.js",
+    );
+
+    expect(isExtensionTabNotFoundError(event)).toBe(true);
+  });
+
+  it("non filtra se un frame viene dal nostro bundle", () => {
+    const event = makeExtensionEvent(
+      MESSAGE,
+      "https://scontrinozero.it/_next/static/chunks/abc123.js",
+    );
+
+    expect(isExtensionTabNotFoundError(event)).toBe(false);
+  });
+
+  it.each([
+    "Invalid call to runtime.sendMessage().",
+    `Stampa fallita: ${MESSAGE}`,
+    "Tab not found.",
+  ])("non filtra un messaggio diverso: %s", (value) => {
+    expect(isExtensionTabNotFoundError(makeExtensionEvent(value))).toBe(false);
+  });
+
+  it("gestisce eventi senza exception senza lanciare", () => {
+    expect(isExtensionTabNotFoundError(makeEvent("/guide/:slug"))).toBe(false);
+  });
+});
+
 describe("isForeignHostEvent", () => {
   it("riconosce l'host di un'istanza self-hosted (issue SCONTRINOZERO-11)", () => {
     const event = makeRequestEvent("https://scontrino.ettawalkup.it/register");
@@ -815,6 +870,17 @@ describe("clientBeforeSend", () => {
     const hint: EventHint = {
       originalException: new TypeError(
         "undefined is not an object (evaluating 'window.__firefox__.reader')",
+      ),
+    };
+
+    expect(clientBeforeSend(event, hint)).toBeNull();
+  });
+
+  it("scarta l'estensione Safari che scrive a una tab chiusa (issue SCONTRINOZERO-1G)", () => {
+    const event = makeEvent("/guide/:slug");
+    const hint: EventHint = {
+      originalException: new Error(
+        "Invalid call to runtime.sendMessage(). Tab not found.",
       ),
     };
 

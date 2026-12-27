@@ -250,6 +250,35 @@ export function isBraveIosInjectedScriptError(
 }
 
 /**
+ * Rigetto di `runtime.sendMessage()` in Safari quando la tab del destinatario
+ * non esiste più. È un'API delle estensioni: il nostro codice non la usa.
+ */
+const EXTENSION_TAB_NOT_FOUND_MESSAGE =
+  "Invalid call to runtime.sendMessage(). Tab not found.";
+
+/**
+ * True se l'evento è la promise rigettata di un'estensione Safari che scrive a
+ * una tab chiusa (issue SCONTRINOZERO-1G). Arriva senza stack, quindi decide
+ * il messaggio, confrontato per intero. Come per
+ * `isBraveIosInjectedScriptError`, un frame del nostro bundle fa passare
+ * l'evento.
+ */
+export function isExtensionTabNotFoundError(
+  event: ErrorEvent,
+  hint?: EventHint,
+): boolean {
+  if (extractErrorMessage(event, hint) !== EXTENSION_TAB_NOT_FOUND_MESSAGE) {
+    return false;
+  }
+
+  const frames =
+    event.exception?.values?.flatMap(
+      (value) => value.stacktrace?.frames ?? [],
+    ) ?? [];
+  return !frames.some((frame) => frame.filename?.includes("/_next/static/"));
+}
+
+/**
  * Dominio pubblico di ScontrinoZero.
  *
  * **Hardcoded di proposito**: non può derivare da `APP_HOSTNAME` o dalle
@@ -376,6 +405,10 @@ export function clientBeforeSend(
   // User script di Brave su iOS che cerca `window.__firefox__`
   // (issue SCONTRINOZERO-15, SCONTRINOZERO-16)
   if (isBraveIosInjectedScriptError(event, hint)) {
+    return null;
+  }
+  // Estensione Safari che scrive a una tab chiusa (issue SCONTRINOZERO-1G)
+  if (isExtensionTabNotFoundError(event, hint)) {
     return null;
   }
   return event;
